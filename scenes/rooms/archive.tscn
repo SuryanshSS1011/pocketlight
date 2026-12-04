@@ -3,6 +3,9 @@
 [ext_resource type="Script" path="res://scripts/room.gd" id="1_gwquw"]
 [ext_resource type="Texture2D" path="res://assets/archive.png" id="2_o5hcj"]
 [ext_resource type="Script" path="res://scripts/interactable.gd" id="3_ibmvs"]
+[ext_resource type="Script" path="res://scripts/lantern_star.gd" id="9_star"]
+[ext_resource type="Script" path="res://scripts/lamp_light.gd" id="10_lamp"]
+[ext_resource type="Script" path="res://scripts/shadow_wisp.gd" id="11_wisp"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_vbk5k"]
 size = Vector2(1380, 180)
@@ -22,6 +25,7 @@ size = Vector2(945, 127)
 [node name="Archive" type="Node2D" unique_id=1628877352]
 script = ExtResource("1_gwquw")
 room_id = &"archive"
+darkness = 0.35
 display_name = "The Old Archive"
 
 [node name="Background" type="Sprite2D" parent="." unique_id=278668341]
@@ -104,6 +108,70 @@ id = &"pip"
 prompt = "Talk to Pip"
 kind = "npc"
 character = "pip"
+
+[node name="ShelfStar" type="Node2D" parent="Actors"]
+position = Vector2(300, 292)
+script = ExtResource("9_star")
+id = &"archive_shelf"
+float_height = 70.0
+hidden_until_thump = true
+thump_radius = 95.0
+
+[node name="LampNorthWest" type="Node2D" parent="Actors"]
+z_index = -5
+position = Vector2(120, 300)
+script = ExtResource("10_lamp")
+radius = 110.0
+recharge = 8.0
+
+[node name="LampEast" type="Node2D" parent="Actors"]
+z_index = -5
+position = Vector2(1190, 385)
+script = ExtResource("10_lamp")
+radius = 110.0
+recharge = 8.0
+
+[node name="LampSouthWest" type="Node2D" parent="Actors"]
+z_index = -5
+position = Vector2(112, 640)
+script = ExtResource("10_lamp")
+radius = 100.0
+recharge = 8.0
+
+[node name="LampNorthEast" type="Node2D" parent="Actors"]
+z_index = -5
+position = Vector2(1100, 280)
+script = ExtResource("10_lamp")
+radius = 100.0
+recharge = 8.0
+
+[node name="WispRing" type="Node2D" parent="Actors"]
+position = Vector2(650, 520)
+script = ExtResource("11_wisp")
+patrol = PackedVector2Array(-210, 0, 0, 110, 210, 0, 0, -60)
+speed = 55.0
+gone_when_flag = "tuned"
+
+[node name="WispWest" type="Node2D" parent="Actors"]
+position = Vector2(420, 560)
+script = ExtResource("11_wisp")
+patrol = PackedVector2Array(0, -120, 0, 90)
+speed = 50.0
+gone_when_flag = "tuned"
+
+[node name="WispEast" type="Node2D" parent="Actors"]
+position = Vector2(930, 600)
+script = ExtResource("11_wisp")
+patrol = PackedVector2Array(-90, 0, 90, 0)
+speed = 70.0
+gone_when_flag = "tuned"
+
+[node name="HighStar" type="Node2D" parent="Actors"]
+position = Vector2(480, 330)
+script = ExtResource("9_star")
+id = &"archive_high"
+float_height = 130.0
+needs_boost = true
 
 [node name="Spawns" type="Node2D" parent="." unique_id=256565356]
 

@@ -44,7 +44,8 @@ func build() -> void:
 			var names := ["Pip’s invitation", "Nia’s first melody", "Milo’s photograph"]
 			for i in 3:
 				var id: String = ["postcard", "song", "photograph"][i]
-				UI.label(("✓ " if id in progress.memories else "○ ") + names[i], Rect2(18, 72 + i * 43, 390, 41), lcd, "LcdLabel")
+				UI.label(("✓ " if id in progress.memories else "○ ") + names[i], Rect2(18, 66 + i * 35, 390, 34), lcd, "LcdLabel")
+			UI.label("★ Lantern stars  %d / %d" % [progress.stars.size(), progress.STAR_IDS.size()], Rect2(18, 170, 390, 34), lcd, "LcdLabel")
 			first = _lcd_button(lcd, Rect2(18, 209, 390, 44), "Back to tools", func(): _go("tools"))
 		_:
 			if page in progress.echoes:
@@ -101,9 +102,10 @@ func _tool_row(parent: Control, y: int, title: String, state: String, callback: 
 
 func _map() -> void:
 	var root := UI.panel(Rect2(70, 46, 1140, 708), self, "MapPanel")
-	UI.label("Garden map", Rect2(50, 21, 680, 63), root, "TitleLabel", 46)
-	UI.label("A field guide to the garden paths", Rect2(52, 84, 670, 28), root, "GoldLabel", 20)
-	var location := UI.label(game.ROOM_NAMES[String(game.room_id)], Rect2(700, 44, 390, 43), root, "HeadingLabel", 26)
+	UI.label("Garden map", Rect2(50, 21, 680, 63), root, "InkHeadingLabel", 46)
+	var guide := UI.label("A field guide to the garden paths", Rect2(52, 84, 670, 28), root, "InkLabel", 20)
+	guide.modulate.a = 0.7
+	var location := UI.label(game.ROOM_NAMES[String(game.room_id)], Rect2(700, 44, 390, 43), root, "InkHeadingLabel", 26)
 	location.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var chart := UI.image(load("res://assets/garden-map.svg"), Rect2(50, 130, 1040, 470), root)
 	for spot in [["courtyard", "Lantern Garden", Vector2(73, 355)], ["workshop", "Nia’s Workshop", Vector2(257, 171)], ["pond", "Moonpond", Vector2(507, 347)], ["archive", "Old Archive", Vector2(768, 211)]]:
@@ -114,6 +116,9 @@ func _map() -> void:
 		name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		if spot[0] not in game.room_visited:
 			plaque.modulate.a = 0.7
+		else:
+			var found := UI.label(_room_finds(spot[0]), Rect2(spot[2] + Vector2(0, 38), Vector2(185, 26)), chart, "InkLabel", 16)
+			found.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if game.progress.bridge:
 		var bridge := Control.new()
 		bridge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -130,7 +135,26 @@ func _map() -> void:
 	var pins := {"courtyard": Vector2(193, 320), "workshop": Vector2(418, 153), "pond": Vector2(536, 310), "archive": Vector2(926, 192)}
 	UIArt.map_pin(chart, pins[String(game.room_id)])
 	UIArt.map_pin(root, Vector2(65, 666), 0.7)
-	UI.label("You are here", Rect2(88, 632, 250, 42), root, "BodyLabel", 20).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	UI.label("You are here", Rect2(88, 632, 250, 42), root, "InkLabel", 20).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var tally := UI.label("★ %d / %d lantern stars    ◉ %d / 3 echoes" % [game.progress.stars.size(), game.progress.STAR_IDS.size(), game.progress.echoes.size()], Rect2(330, 632, 420, 42), root, "InkLabel", 20)
+	tally.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var back := UI.button("Back to handheld", Rect2(767, 620, 323, 62), root, func(): _go("tools"), "AccentButton")
 	Juice.pop_in(root)
 	focus_later(back)
+
+
+## "★ 1/3  ◉ 1/1" for one room: Lantern Stars (and the room's echo, if it has one) found there.
+func _room_finds(room: String) -> String:
+	var prefix := room + "_"
+	var total := 0
+	var found := 0
+	for id in game.progress.STAR_IDS:
+		if id.begins_with(prefix):
+			total += 1
+			if id in game.progress.stars:
+				found += 1
+	var text := "★ %d/%d" % [found, total]
+	var echo: String = {"courtyard": "garden_echo", "pond": "pond_echo", "archive": "archive_echo"}.get(room, "")
+	if not echo.is_empty():
+		text += "   ◉ %d/1" % (1 if echo in game.progress.echoes else 0)
+	return text

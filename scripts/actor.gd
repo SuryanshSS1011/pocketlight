@@ -22,12 +22,20 @@ var height := 0.0
 var vertical_speed := 0.0
 var squash := Vector2.ONE
 var _jump_queued_for := 0.0
+## Where the current jump started, so a bad landing (in water) can return Milo there.
+var takeoff := Vector2.ZERO
+## Seconds of safety after a shadow wisp hit (Milo blinks).
+var hurt_for := 0.0
+## Seconds left on Pip's boost: the next jump goes much higher.
+var boost_for := 0.0
+const BOOST := 1.5
+
 var _squash_tween: Tween
 
 func _ready() -> void:
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	collision_layer = 2
-	collision_mask = 1
+	collision_mask = 1 | Room.LOW_LAYER
 	var collision := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
 	circle.radius = 13
@@ -67,6 +75,10 @@ func _physics_process(delta: float) -> void:
 		return
 	phase += delta
 	_update_jump(delta)
+	boost_for = maxf(boost_for - delta, 0.0)
+	if hurt_for > 0.0:
+		hurt_for = maxf(hurt_for - delta, 0.0)
+		sprite.modulate.a = 0.45 if fmod(hurt_for, 0.2) < 0.1 and hurt_for > 0.0 else 1.0
 	var axis := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
 	if touch_axis.length_squared() > axis.length_squared():
 		axis = touch_axis
@@ -135,6 +147,16 @@ func _update_facing(actual: Vector2) -> void:
 		sprite.frame = frame
 
 
+## Shoved away from a shadow wisp, with a moment of safety.
+func knock_back(away: Vector2) -> void:
+	var dir := away.normalized() if away.length() > 1.0 else Vector2.DOWN
+	velocity = dir * 420.0
+	route.clear()
+	game.pending = &""
+	hurt_for = 1.2
+	_set_squash(Vector2(1.2, 0.82), 0.3)
+
+
 func is_airborne() -> bool:
 	return height > 0.0 or vertical_speed > 0.0
 
@@ -146,8 +168,12 @@ func jump() -> void:
 	if is_airborne():
 		_jump_queued_for = JUMP_BUFFER
 		return
-	vertical_speed = JUMP_SPEED
+	vertical_speed = JUMP_SPEED * (BOOST if boost_for > 0.0 else 1.0)
+	if boost_for > 0.0:
+		boost_for = 0.0
+		game.boost_used()
 	_jump_queued_for = 0.0
+	takeoff = position
 	Sfx.play(&"jump", randf_range(0.95, 1.06), -6.0)
 	_set_squash(Vector2(0.86, 1.16), 0.16)
 
@@ -158,6 +184,8 @@ func _update_jump(delta: float) -> void:
 		return
 	vertical_speed -= GRAVITY * delta
 	height += vertical_speed * delta
+	# In the air Milo sails over low obstacles; _land() decides if he came down in one.
+	collision_mask = 1
 	queue_redraw()
 	if height <= 0.0:
 		height = 0.0
@@ -167,6 +195,17 @@ func _update_jump(delta: float) -> void:
 
 
 func _land() -> void:
+	collision_mask = 1 | Room.LOW_LAYER
+	var hazard: Array = game.room.low_obstacle_at(position, game.progress) if game.room else []
+	if not hazard.is_empty():
+		game.bad_landing(String(hazard[0]), position)
+		position = takeoff
+		velocity = Vector2.ZERO
+		route.clear()
+		_jump_queued_for = 0.0
+		_set_squash(Vector2(1.1, 0.9), 0.25)
+		return
+	game.player_landed(position)
 	Sfx.play_variant(game.surface_at(position), 0.06, -3.0)
 	Juice.dust(get_parent(), position + Vector2(-10, -2))
 	Juice.dust(get_parent(), position + Vector2(10, -2))

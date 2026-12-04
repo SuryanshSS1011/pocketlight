@@ -5,9 +5,9 @@ extends RefCounted
 
 const PAPER := Color("fff0d1")
 const INK := Color("292839")
-const GOLD := Color("eac783")
-const MUTED := Color("bac9c7")
-const NIGHT := Color("162530")
+const GOLD := Color("f5c46b")
+const MUTED := Color("c3bbdd")
+const NIGHT := Color("1d1736")
 const LCD_INK := Color("223a32")
 
 ## Touch devices and very small windows get larger text and taller buttons.

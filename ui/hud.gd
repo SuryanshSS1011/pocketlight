@@ -28,14 +28,15 @@ func _ready() -> void:
 	var heading := UI.panel(Rect2(24, 20, 565, 96), root)
 	room_label = UI.label("", Rect2(18, 4, 525, 42), heading, "HeadingLabel")
 	objective = UI.label("", Rect2(18, 51, 525, 35), heading, "MutedLabel")
-	var status := UI.panel(Rect2(980, 20, 276, 86), root)
+	var status := UI.panel(Rect2(900, 20, 356, 108), root)
 	battery_icon = UIArt.battery(status, Vector2(15, 21), func(): return shown_battery, UI.MUTED, UI.GOLD)
 	battery_label = UI.label("", Rect2(57, 10, 65, 41), status, "GoldLabel", 22)
 	battery_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	tool_status = UI.label("", Rect2(15, 55, 215, 24), status, "MutedLabel", 15)
+	tool_status = UI.label("", Rect2(16, 70, 326, 26), status, "MutedLabel", 16)
+	tool_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var handheld := UI.button("Handheld", Rect2(1107, 28, 134, 55), root, func(): game.show_device())
 	handheld.tooltip_text = "Open the handheld (H / Y)"
-	var pause := UI.button("Pause", Rect2(1134, 119, 122, 54) if UI.compact else Rect2(1151, 112, 105, 48), root, func(): game.show_pause())
+	var pause := UI.button("Pause", Rect2(1134, 140, 122, 54) if UI.compact else Rect2(1151, 138, 105, 48), root, func(): game.show_pause())
 	pause.tooltip_text = "Pause (Esc / Start)"
 	prompt = UI.button("", Rect2(380, 690, 520, 90) if UI.compact else Rect2(430, 704, 420, 55), root, func(): game.interact(), "AccentButton")
 	prompt_icon = ControllerIconTexture.new()
@@ -95,7 +96,9 @@ func refresh() -> void:
 	battery_label.add_theme_color_override("font_color", Color("ef9e7f") if progress.battery <= 25 else UI.GOLD)
 	var lens: bool = game.lens_on
 	var speaker: bool = game.speaker_on
-	tool_status.text = "Lens + speaker active" if lens and speaker else ("Lens active" if lens else ("Speaker active" if speaker else "Power steady"))
+	var tools := "Lens + speaker on" if lens and speaker else ("Lens on" if lens else ("Speaker on" if speaker else ""))
+	var light: String = {"lamp": "In lamplight: recharging", "dark": "Darkness drains the light"}.get(game.light_state, "Power steady")
+	tool_status.text = light if tools.is_empty() else "%s  ·  %s" % [tools, light.get_slice(":", 0)]
 	objective.text = game.current_objective()
 	var show_prompt: bool = game.mode == "play" and not String(game.nearest).is_empty() and game.entities.has(String(game.nearest))
 	if show_prompt and not prompt.visible:
@@ -131,7 +134,7 @@ func shake(amount: float) -> void:
 
 
 ## Sparkle burst at a world position (pickups, discoveries).
-func burst(at: Vector2) -> void:
+func burst(at: Vector2, tint := Color("fff3c4")) -> void:
 	if game.reduced_motion:
 		return
 	var particles := CPUParticles2D.new()
@@ -148,7 +151,7 @@ func burst(at: Vector2) -> void:
 	particles.scale_amount_min = 2.0
 	particles.scale_amount_max = 4.5
 	var fade := Gradient.new()
-	fade.colors = PackedColorArray([Color("fff3c4"), Color(1.0, 0.8, 0.4, 0.0)])
+	fade.colors = PackedColorArray([tint, Color(tint, 0.0)])
 	particles.color_ramp = fade
 	particles.z_index = 50
 	game.add_child(particles)

@@ -62,6 +62,9 @@ var screen_layer: CanvasLayer
 var fader: Fader
 var camera_rig: CameraRig
 var lens_overlay: LensOverlay
+var gloom_overlay: GloomOverlay
+## "lamp", "dark" or "safe": where Milo is standing, shown in the HUD.
+var light_state := "safe"
 var song_player: AudioStreamPlayer
 var touch_index := -1
 var test_mode := false
@@ -91,6 +94,9 @@ func _ready() -> void:
 	lens_overlay = LensOverlay.new()
 	lens_overlay.game = self
 	add_child(lens_overlay)
+	gloom_overlay = GloomOverlay.new()
+	gloom_overlay.game = self
+	add_child(gloom_overlay)
 	load_settings()
 	load_room(&"courtyard", &"default")
 	show_title()
@@ -128,6 +134,7 @@ func load_room(id: StringName, spawn: Variant = &"default") -> void:
 		_place_pip_on_plate(not progress.bridge and pip_arriving)
 	_refresh_entities()
 	hud.refresh()
+	_take_checkpoint()
 	room_changed.emit(id)
 	queue_redraw()
 
@@ -188,8 +195,9 @@ func _process(delta: float) -> void:
 	time += delta
 	if mode != "play":
 		return
-	if progress.drain(delta, lens_on, speaker_on):
+	if progress.drain(delta, lens_on, speaker_on) or _update_light(delta):
 		_battery_ran_out()
+		return
 	if progress.battery > 25:
 		low_power_warned = false
 	elif not low_power_warned:
@@ -197,6 +205,7 @@ func _process(delta: float) -> void:
 		Sfx.play(&"low_battery")
 		toast("Battery low. Switch off tools you are not using.")
 	_refresh_entities()
+	_update_stars()
 	nearest = &""
 	var closest := 100.0
 	for id in entities:
@@ -225,14 +234,80 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+## Loss state: the battery is flat. Play stops on the game-over screen.
 func _battery_ran_out() -> void:
-	progress.battery = 45
+	progress.battery = 0
 	lens_on = false
 	speaker_on = false
 	song_player.stop()
-	toast("Nia lends you fresh batteries. Your discoveries are safe.")
-	load_room(&"courtyard", Vector2(500, 590))
+	Sfx.play(&"low_battery", 0.7)
+	if not test_mode and sound_enabled:
+		Music.stop(1.5)
+	open_screen(GameOverScreen.new(), "game_over")
+
+
+## Darkness, lamps and shadow wisps. Returns true if the light just ran out.
+func _update_light(delta: float) -> bool:
+	if not is_instance_valid(room) or not is_instance_valid(player):
+		return false
+	var soft := 0.5 if progress.gentle else 1.0
+	if room.in_lamplight(player.position):
+		light_state = "lamp"
+		var lamp: LampLight = room.lamps().filter(func(l): return l.covers(player.position))[0]
+		progress.battery = minf(100.0, progress.battery + lamp.recharge * delta)
+	elif room.darkness > 0.0:
+		light_state = "dark"
+		progress.battery = maxf(0.0, progress.battery - room.darkness * soft * delta)
+	else:
+		light_state = "safe"
+	for wisp in room.wisps():
+		if not wisp.visible:
+			continue
+		if wisp.gone_when_flag != "" and bool(progress.get(wisp.gone_when_flag)) and wisp.is_active():
+			wisp.dissolve()
+			Sfx.play(&"echo_found", 0.8)
+			continue
+		wisp.step(delta, player.position, lens_on)
+		if player.hurt_for <= 0.0 and wisp.touches(player.position, player.height):
+			progress.battery = maxf(0.0, progress.battery - ShadowWisp.DRAIN * (0.6 if progress.gentle else 1.0))
+			player.knock_back(player.position - wisp.position)
+			Sfx.play(&"gloom")
+			if camera_rig:
+				camera_rig.shake(6.0)
+			if not _wisp_hint_shown:
+				_wisp_hint_shown = true
+				toast("A shadow wisp drank some light! Jump over them, or shine the lens to hold them back.")
+	return progress.battery <= 0.0
+
+
+var _wisp_hint_shown := false
+
+
+## Snapshot taken whenever Milo enters a room; "Try again" returns here.
+var checkpoint := {}
+
+
+func _take_checkpoint() -> void:
+	checkpoint = {"progress": progress.serialize().duplicate(true), "room": room_id, "position": player.position, "visited": room_visited.duplicate()}
+
+
+## Restart from the last room entry with at least a working charge, so a loss never loops.
+func retry_from_checkpoint() -> void:
+	if checkpoint.is_empty():
+		new_game()
+		return
+	progress.restore(checkpoint.progress.duplicate(true))
+	progress.battery = maxf(progress.battery, 60.0)
+	room_visited = checkpoint.visited.duplicate()
+	lens_on = false
+	speaker_on = false
+	close_screen()
+	mode = "play"
+	hud.visible = true
+	load_room(checkpoint.room, checkpoint.position)
+	play_music()
 	save_game()
+	toast("Fresh batteries. Back to where the light was.")
 
 
 func _draw() -> void:
@@ -457,8 +532,130 @@ func talk_pip() -> void:
 		pip_arriving = true
 		save_game()
 		say("pip_meet")
+	elif _boost_target() != null:
+		player.boost_for = 8.0
+		entities.pip.set_expression(2)
+		say("pip_boost")
 	else:
 		say("pip_together" if progress.delivered else "pip_waiting")
+
+
+## An uncollected star in this room that only a Pip boost can reach.
+func _boost_target() -> LanternStar:
+	for star in room.stars():
+		if star.needs_boost and String(star.id) not in progress.stars:
+			return star
+	return null
+
+
+func boost_used() -> void:
+	Sfx.play(&"jump", 1.25)
+	if entities.has("pip"):
+		entities.pip.set_expression(3)
+
+
+# --- Jumping: stars, thumps and splashes -----------------------------------------------------
+
+var _star_hint_shown := false
+const SPLASH_COST := 12.0
+var _splash_hint_shown := false
+
+
+func _update_stars() -> void:
+	if not is_instance_valid(room) or not is_instance_valid(player):
+		return
+	for stone in room.music_stones():
+		stone.hint = (Progress.MELODY.find(stone.note) + 1) if progress.gentle and progress.tuned and "pond_stones" not in progress.stars else 0
+	for star in room.stars():
+		star.lens_on = lens_on
+		star.collected = String(star.id) in progress.stars
+		if not star.is_showing(lens_on):
+			continue
+		if not _star_hint_shown and player.position.distance_to(star.position) < 260:
+			_star_hint_shown = true
+			toast("A lantern star hangs just out of reach. Jump to grab it (Space / B).")
+		if star.can_grab(player.position, player.height):
+			collect_star(star)
+
+
+func collect_star(star: LanternStar) -> void:
+	if not progress.record_star(String(star.id)):
+		return
+	star.collected = true
+	var found: int = progress.stars.size()
+	var total: int = Progress.STAR_IDS.size()
+	Sfx.play(&"star", 1.0 + found * 0.04)
+	hud.burst(star.position - Vector2(0, star.current_height()))
+	if camera_rig:
+		camera_rig.shake(3.0)
+	toast("Lantern star %d of %d" % [found, total])
+	save_game()
+	if found == total:
+		say("stars_all")
+
+
+## Called by Milo after every safe landing. A landing near a hidden star shakes it loose,
+## and landing on a singing stone plays its note.
+func player_landed(at: Vector2) -> void:
+	if not is_instance_valid(room):
+		return
+	for stone in room.music_stones():
+		if stone.hit(at):
+			_play_stone(stone)
+	for star in room.stars():
+		if star.hidden_until_thump and not star.revealed and String(star.id) not in progress.stars \
+				and at.distance_to(star.position) < star.thump_radius:
+			star.reveal()
+			Sfx.play(&"thump")
+			if camera_rig and not reduced_motion:
+				camera_rig.shake(4.0)
+			toast("Something shook loose!")
+
+
+var stone_notes: Array[int] = []
+
+
+func _play_stone(stone: MusicStone) -> void:
+	stone.ring()
+	Sfx.play([&"note_low", &"note_middle", &"note_high"][stone.note])
+	if not progress.tuned or "pond_stones" in progress.stars:
+		if not progress.tuned:
+			toast("The stone hums a note, as if it’s waiting for a song.")
+		return
+	stone_notes.append(stone.note)
+	var expected: int = Progress.MELODY[stone_notes.size() - 1]
+	if stone.note != expected:
+		stone_notes.clear()
+		Sfx.play(&"back", 0.8)
+		toast("The tune slips away. Start again from the first note.")
+		return
+	if stone_notes.size() == Progress.MELODY.size():
+		stone_notes.clear()
+		for star in room.stars():
+			if star.id == &"pond_stones":
+				star.reveal()
+		for s in room.music_stones():
+			s.ring()
+		Sfx.play(&"puzzle_solved")
+		toast("Nia’s melody rings across the water, and a star rises from the stones!")
+
+
+## Called by Milo when he comes down in water or on top of a low obstacle.
+func bad_landing(surface: String, at: Vector2) -> void:
+	if surface == "water":
+		Sfx.play(&"splash")
+		# A dunk soaks the handheld: one of the ways the battery (and the game) can run out.
+		progress.battery = maxf(progress.battery - SPLASH_COST * (0.5 if progress.gentle else 1.0), 0.0)
+		if progress.battery <= 0.0:
+			_battery_ran_out()
+			return
+		hud.burst(at, Color("9fd6e8"))
+		if not _splash_hint_shown:
+			_splash_hint_shown = true
+			toast("Splash! The handheld got wet and lost some charge. Milo scrambles back to dry ground.")
+	else:
+		Sfx.play(&"thump", 0.8)
+		toast("No room to land there.")
 
 
 func _discovery(item: Node2D, sound: StringName = &"pickup") -> void:
@@ -636,6 +833,11 @@ func show_ending() -> void:
 	if not test_mode and sound_enabled:
 		Music.play(&"ending", 2.0)
 	save_game()
+	open_screen(FinaleScreen.new(), "ending")
+
+
+## After the finale (or its Skip): the closing card with the run's summary.
+func show_ending_card() -> void:
 	open_screen(EndingScreen.new(), "ending")
 
 
@@ -653,6 +855,8 @@ func start(continue_save: bool) -> void:
 		if not data.is_empty():
 			progress.restore(data.get("progress", {}))
 			progress.gentle = gentle
+			# Never continue straight into another blackout.
+			progress.battery = maxf(progress.battery, 40.0)
 			var saved_room := StringName(str(data.get("room", "courtyard")))
 			if ROOMS.has(saved_room):
 				target_room = saved_room
@@ -669,6 +873,12 @@ func start(continue_save: bool) -> void:
 	play_music()
 	toast("Welcome back. Your discoveries are safe in the handheld." if continue_save else "Find Nia by the workshop. She knows what this garden has forgotten.")
 	hud.show_room_card(ROOM_NAMES[String(target_room)])
+	if not continue_save and not test_mode:
+		show_guide()
+
+
+func show_guide() -> void:
+	open_screen(GuideScreen.new(), "guide")
 
 
 func new_game() -> void:

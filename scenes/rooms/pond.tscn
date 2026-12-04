@@ -4,6 +4,10 @@
 [ext_resource type="Texture2D" path="res://assets/pond.png" id="2_38mws"]
 [ext_resource type="Texture2D" path="res://assets/bridge.png" id="3_sdwbe"]
 [ext_resource type="Script" path="res://scripts/interactable.gd" id="4_qgf2a"]
+[ext_resource type="Script" path="res://scripts/lantern_star.gd" id="9_star"]
+[ext_resource type="Script" path="res://scripts/lamp_light.gd" id="10_lamp"]
+[ext_resource type="Script" path="res://scripts/shadow_wisp.gd" id="11_wisp"]
+[ext_resource type="Script" path="res://scripts/music_stone.gd" id="12_stone"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_cs3xw"]
 size = Vector2(1380, 180)
@@ -29,6 +33,7 @@ size = Vector2(290, 70)
 [node name="Pond" type="Node2D" unique_id=924811159]
 script = ExtResource("1_oqa46")
 room_id = &"pond"
+darkness = 0.3
 display_name = "Moonpond"
 
 [node name="Background" type="Sprite2D" parent="." unique_id=1836158160]
@@ -65,12 +70,16 @@ shape = SubResource("RectangleShape2D_qddtr")
 
 [node name="PondNorth" type="StaticBody2D" parent="Obstacles" unique_id=291535283]
 position = Vector2(660, 252)
+metadata/low = true
+metadata/surface = "water"
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/PondNorth" unique_id=542009534]
 shape = SubResource("RectangleShape2D_tcx48")
 
 [node name="PondSouth" type="StaticBody2D" parent="Obstacles" unique_id=2117105103]
 position = Vector2(660, 655)
+metadata/low = true
+metadata/surface = "water"
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/PondSouth" unique_id=1344151911]
 shape = SubResource("RectangleShape2D_akwxo")
@@ -78,6 +87,8 @@ shape = SubResource("RectangleShape2D_akwxo")
 [node name="BrokenCrossing" type="StaticBody2D" parent="Obstacles" unique_id=1921687477]
 position = Vector2(660, 439)
 metadata/open_when_flag = "bridge"
+metadata/low = true
+metadata/surface = "water"
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/BrokenCrossing" unique_id=703490647]
 shape = SubResource("RectangleShape2D_eti0v")
@@ -148,6 +159,87 @@ id = &"battery"
 prompt = "Take spare batteries"
 kind = "battery"
 prop_index = 5
+
+[node name="DockStar" type="Node2D" parent="Actors"]
+position = Vector2(566, 428)
+script = ExtResource("9_star")
+id = &"pond_dock"
+float_height = 58.0
+
+[node name="LilyStar" type="Node2D" parent="Actors"]
+position = Vector2(548, 612)
+script = ExtResource("9_star")
+id = &"pond_lily"
+float_height = 56.0
+needs_lens = true
+
+[node name="LampWest" type="Node2D" parent="Actors"]
+z_index = -5
+position = Vector2(150, 178)
+script = ExtResource("10_lamp")
+radius = 125.0
+recharge = 8.0
+
+[node name="LampEast" type="Node2D" parent="Actors"]
+z_index = -5
+position = Vector2(1205, 215)
+script = ExtResource("10_lamp")
+radius = 130.0
+recharge = 8.0
+
+[node name="PipLantern" type="Node2D" parent="Actors"]
+z_index = -5
+position = Vector2(442, 522)
+script = ExtResource("10_lamp")
+radius = 80.0
+recharge = 5.0
+
+[node name="WispPath" type="Node2D" parent="Actors"]
+position = Vector2(350, 690)
+script = ExtResource("11_wisp")
+patrol = PackedVector2Array(-110, 0, 110, 0)
+speed = 45.0
+gone_when_flag = "delivered"
+
+[node name="WispPostcard" type="Node2D" parent="Actors"]
+position = Vector2(960, 560)
+script = ExtResource("11_wisp")
+patrol = PackedVector2Array(-90, -40, 90, -40, 90, 60, -90, 60)
+speed = 60.0
+gone_when_flag = "delivered"
+
+[node name="WispDoor" type="Node2D" parent="Actors"]
+position = Vector2(1000, 380)
+script = ExtResource("11_wisp")
+patrol = PackedVector2Array(-110, 0, 110, 0)
+speed = 75.0
+gone_when_flag = "delivered"
+
+[node name="StoneLow" type="Node2D" parent="Actors"]
+z_index = -4
+position = Vector2(860, 705)
+script = ExtResource("12_stone")
+note = 0
+
+[node name="StoneMiddle" type="Node2D" parent="Actors"]
+z_index = -4
+position = Vector2(975, 728)
+script = ExtResource("12_stone")
+note = 1
+
+[node name="StoneHigh" type="Node2D" parent="Actors"]
+z_index = -4
+position = Vector2(1090, 700)
+script = ExtResource("12_stone")
+note = 2
+
+[node name="StonesStar" type="Node2D" parent="Actors"]
+position = Vector2(975, 655)
+script = ExtResource("9_star")
+id = &"pond_stones"
+float_height = 60.0
+hidden_until_thump = true
+thump_radius = 0.0
 
 [node name="Spawns" type="Node2D" parent="." unique_id=1735962970]
 
