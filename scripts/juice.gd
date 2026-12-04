@@ -56,3 +56,47 @@ static func punch(node: CanvasItem, amount := 1.15) -> void:
 	var tween := node.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_property(node, "scale", base * amount, 0.08)
 	tween.tween_property(node, "scale", base, 0.22)
+
+
+## Small dust puff at a world position (running, landing).
+static func dust(parent: Node, at: Vector2) -> void:
+	if reduced_motion:
+		return
+	var puff := CPUParticles2D.new()
+	puff.position = at
+	puff.amount = 6
+	puff.one_shot = true
+	puff.explosiveness = 1.0
+	puff.lifetime = 0.45
+	puff.direction = Vector2.UP
+	puff.spread = 70
+	puff.initial_velocity_min = 12
+	puff.initial_velocity_max = 34
+	puff.gravity = Vector2(0, -10)
+	puff.scale_amount_min = 3.0
+	puff.scale_amount_max = 6.0
+	var fade := Gradient.new()
+	fade.colors = PackedColorArray([Color(0.86, 0.78, 0.62, 0.55), Color(0.86, 0.78, 0.62, 0.0)])
+	puff.color_ramp = fade
+	parent.add_child(puff)
+	puff.emitting = true
+	puff.finished.connect(puff.queue_free)
+
+
+## A collected item lifts, grows and fades out.
+static func collect(item: Node2D) -> void:
+	var source: Sprite2D = item.get("sprite")
+	if reduced_motion or source == null or not is_instance_valid(source):
+		return
+	var ghost := Sprite2D.new()
+	ghost.texture = source.texture
+	ghost.scale = source.scale
+	ghost.offset = source.offset
+	ghost.position = item.position
+	ghost.z_index = 40
+	item.get_parent().add_child(ghost)
+	var tween := ghost.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(ghost, "position:y", item.position.y - 70, 0.55)
+	tween.tween_property(ghost, "scale", source.scale * 1.35, 0.55)
+	tween.tween_property(ghost, "modulate:a", 0.0, 0.55).set_delay(0.15)
+	tween.chain().tween_callback(ghost.queue_free)

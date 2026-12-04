@@ -8,6 +8,11 @@ var confirm: Control
 func build() -> void:
 	var cover := UI.image(load("res://assets/cover.png"), Rect2(0, 0, 1280, 800), self)
 	cover.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	if not game.reduced_motion:
+		cover.pivot_offset = Vector2(900, 400)
+		var drift := cover.create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		drift.tween_property(cover, "scale", Vector2.ONE * 1.06, 14.0)
+		drift.tween_property(cover, "scale", Vector2.ONE, 14.0)
 	var gradient := Gradient.new()
 	gradient.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
 	gradient.colors = PackedColorArray([Color("081522"), Color("081522cc"), Color("08152213")])
@@ -16,6 +21,9 @@ func build() -> void:
 	scrim.width = 1280
 	scrim.height = 8
 	UI.image(scrim, Rect2(0, 0, 1280, 800), self).stretch_mode = TextureRect.STRETCH_SCALE
+	var motes := Fireflies.new()
+	motes.enabled = not game.reduced_motion
+	UI.place(motes, Rect2(0, 0, 1280, 800), self)
 	var title := UI.label("Pocketlight", Rect2(72, 143, 720, 137), self, "DisplayLabel")
 	var subtitle := UI.label("The Lantern Garden", Rect2(79, 271, 610, 59), self, "SubtitleLabel")
 	var tagline := UI.label("Some memories need a little light", Rect2(81, 367, 630, 54), self, "TaglineLabel")
@@ -71,3 +79,28 @@ func build_focus() -> void:
 func on_back() -> void:
 	if is_instance_valid(confirm):
 		_close_confirm()
+
+
+## Drifting lantern motes over the cover art.
+class Fireflies extends Control:
+	var enabled := true
+	var t := 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(delta: float) -> void:
+		if enabled:
+			t += delta
+			queue_redraw()
+
+	func _draw() -> void:
+		if not enabled:
+			return
+		for i in 28:
+			var base := Vector2(fmod(i * 197.0, 1280.0), fmod(i * 131.0 + 90.0, 800.0))
+			var p := base + Vector2(sin(t * 0.4 + i) * 22.0, fmod(-t * (8.0 + i % 5 * 3.0), 800.0))
+			p.y = fposmod(p.y, 800.0)
+			var glow := 0.35 + sin(t * 1.7 + i * 1.3) * 0.3
+			draw_circle(p, 5.0, Color(1, 0.8, 0.45, glow * 0.15))
+			draw_circle(p, 1.6, Color(1, 0.9, 0.6, glow))
