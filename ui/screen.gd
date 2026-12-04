@@ -23,6 +23,7 @@ func on_back() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"back") and not event.is_echo():
 		get_viewport().set_input_as_handled()
+		Sfx.ui(&"back")
 		on_back()
 
 
@@ -35,6 +36,7 @@ func shade(alpha := 0.66) -> void:
 
 
 func focus_later(control: Control) -> void:
+	Juice.quiet_until_frame = Engine.get_process_frames() + 3
 	var id := control.get_instance_id()
 	(func():
 		var target := instance_from_id(id) as Control

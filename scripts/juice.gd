@@ -3,6 +3,8 @@ extends RefCounted
 ## Shared feel helpers: button feedback, pops, shakes. All motion respects reduced motion.
 
 static var reduced_motion := false
+## Focus changes made by code (opening a screen) stay silent until this frame.
+static var quiet_until_frame := 0
 
 
 static func attach_button(button: BaseButton) -> void:
@@ -11,7 +13,8 @@ static func attach_button(button: BaseButton) -> void:
 	var grow := func():
 		if button.disabled:
 			return
-		Sfx.ui(&"hover")
+		if Engine.get_process_frames() > quiet_until_frame:
+			Sfx.ui(&"hover")
 		_scale_to(button, 1.035, 0.12)
 	var settle := func(): _scale_to(button, 1.0, 0.16)
 	button.mouse_entered.connect(grow)

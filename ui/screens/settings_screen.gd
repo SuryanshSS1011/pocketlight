@@ -16,7 +16,7 @@ func build() -> void:
 		game.sound_enabled = v
 		if not v:
 			game.song_player.stop()
-			if Engine.has_singleton("SoundManager"): Engine.get_singleton("SoundManager").stop_music()
+			Music.stop(0.3)
 		elif not from_home:
 			game.play_music())
 	var y := 380

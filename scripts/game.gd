@@ -27,7 +27,6 @@ const ECHOES := {
 }
 const INTERACT_RANGE := 88.0
 const TOUCH_CENTER := Vector2(115, 685)
-const AMBIENCE: AudioStream = preload("res://assets/garden-ambience.wav")
 const SONG: AudioStream = preload("res://assets/memory-song.wav")
 
 var progress = Progress.new()
@@ -131,10 +130,12 @@ func transition(id: StringName, spawn: Variant = &"default") -> void:
 	lens_on = false
 	speaker_on = false
 	song_player.stop()
+	Sfx.play(&"door")
 	if not test_mode and is_inside_tree():
 		mode = "transition"
 		await fader.fade_out()
 	load_room(id, spawn)
+	play_music()
 	save_game()
 	if mode == "transition":
 		mode = "play"
@@ -181,6 +182,7 @@ func _process(delta: float) -> void:
 		low_power_warned = false
 	elif not low_power_warned:
 		low_power_warned = true
+		Sfx.play(&"low_battery")
 		toast("Battery low. Switch off tools you are not using.")
 	_refresh_entities()
 	nearest = &""
@@ -350,7 +352,7 @@ func interact() -> void:
 	var item: Interactable = entities[id]
 	if item.kind == "echo":
 		if echo_visible(id) and progress.record_echo(id):
-			_discovery(item)
+			_discovery(item, &"echo_found")
 			save_game()
 			say(id)
 		return
@@ -405,7 +407,7 @@ func interact() -> void:
 				load_room(&"pond", player.position)
 				_place_pip_on_plate(false)
 				hud.shake(6.0)
-				Sfx.play(&"chime", 0.8)
+				Sfx.play(&"puzzle_solved", 0.9)
 				save_game()
 				say("pip_bridge")
 		"postcard":
@@ -442,8 +444,8 @@ func talk_pip() -> void:
 		say("pip_together" if progress.delivered else "pip_waiting")
 
 
-func _discovery(item: Node2D) -> void:
-	Sfx.play(&"chime")
+func _discovery(item: Node2D, sound: StringName = &"pickup") -> void:
+	Sfx.play(sound)
 	hud.burst(item.position - Vector2(0, 30))
 
 
@@ -453,7 +455,7 @@ func finish_circuit() -> void:
 	progress.lens = true
 	progress.speaker = true
 	progress.battery = 100
-	Sfx.play(&"chime")
+	Sfx.play(&"puzzle_solved")
 	save_game()
 	say("nia_repaired")
 
@@ -461,7 +463,7 @@ func finish_circuit() -> void:
 ## Called by MelodyPuzzle when the tune is repeated correctly.
 func finish_melody() -> void:
 	progress.collect("song")
-	Sfx.play(&"chime")
+	Sfx.play(&"puzzle_solved")
 	save_game()
 	say("melody_solved")
 
@@ -480,6 +482,7 @@ func toggle_speaker() -> void:
 		toast("The handheld needs Nia’s speaker upgrade first.")
 		return
 	speaker_on = not speaker_on
+	Sfx.ui(&"speaker_on" if speaker_on else &"lens_off")
 	if speaker_on and sound_enabled:
 		song_player.play()
 	else:
@@ -552,8 +555,8 @@ func show_title() -> void:
 	lens_on = false
 	speaker_on = false
 	song_player.stop()
-	if Engine.has_singleton("SoundManager"):
-		Engine.get_singleton("SoundManager").stop_music(1.0)
+	if not test_mode:
+		Music.play(&"title")
 	open_screen(TitleScreen.new(), "title")
 
 
@@ -587,7 +590,9 @@ func show_ending() -> void:
 	lens_on = false
 	speaker_on = false
 	song_player.stop()
-	Sfx.play(&"chime")
+	Sfx.play(&"puzzle_solved")
+	if not test_mode and sound_enabled:
+		Music.play(&"ending", 2.0)
 	save_game()
 	open_screen(EndingScreen.new(), "ending")
 
@@ -630,8 +635,18 @@ func new_game() -> void:
 
 
 func play_music() -> void:
-	if sound_enabled and Engine.has_singleton("SoundManager") and not test_mode:
-		Engine.get_singleton("SoundManager").play_music(AMBIENCE, 1.5)
+	if sound_enabled and not test_mode:
+		Music.play(room_id)
+
+
+## Ground under Milo, for footstep sounds.
+func surface_at(point: Vector2) -> StringName:
+	match room_id:
+		&"workshop": return &"footstep_wood"
+		&"archive": return &"footstep_stone"
+		&"pond":
+			return &"footstep_wood" if progress.bridge and point.x > 505 and point.x < 815 else &"footstep_grass"
+	return &"footstep_grass"
 
 
 # --- Saving --------------------------------------------------------------------------------
