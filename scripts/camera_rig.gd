@@ -31,7 +31,8 @@ func _pcam(priority: int, zoom: Vector2) -> PhantomCamera2D:
 	tween.ease = PhantomCameraTween.EaseType.EASE_IN_OUT
 	pcam.tween_resource = tween
 	pcam.zoom = zoom
-	pcam.priority = priority
+	if priority != 0:
+		pcam.priority = priority
 	pcam.limit_left = 0
 	pcam.limit_top = 0
 	pcam.limit_right = int(ROOM_SIZE.x)
@@ -48,16 +49,18 @@ func focus(point: Vector2) -> void:
 	# Bias upward so the dialogue box doesn't cover the speakers.
 	point += Vector2(0, 110)
 	focus_cam.position = point.clamp(half, ROOM_SIZE - half)
-	focus_cam.priority = 20
+	if focus_cam.priority != 20:
+		focus_cam.priority = 20
 
 
 func release() -> void:
-	focus_cam.priority = 0
+	if focus_cam.priority != 0:
+		focus_cam.priority = 0
 
 
 ## Snap back to the wide shot without easing (room changes).
 func reset() -> void:
-	focus_cam.priority = 0
+	release()
 	camera.position = ROOM_SIZE / 2.0
 	camera.zoom = Vector2.ONE
 
