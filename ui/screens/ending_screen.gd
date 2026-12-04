@@ -13,7 +13,7 @@ func build() -> void:
 		Juice.pop_in(face, 0.3 + 0.2 * i)
 	UI.wrapped("The beacon clicks. Pip slips the invitation into Milo’s pocket, and Nia leaves the lantern on.\n\nOutside the car window, the first stars appear. Milo turns over the postcard and writes, “I’ll be there.”", Rect2(58, 330, 804, 160), root, "BodyLabel", 21)
 	var found: int = game.progress.echoes.size()
-	var summary := "Garden restored   •   %d of 3 echoes found" % found
+	var summary := "Garden restored   •   %d of 3 echoes   •   %d of %d lantern stars" % [found, game.progress.stars.size(), game.progress.STAR_IDS.size()]
 	if found < 3:
 		summary += "\nMissing echoes glow when the right tool is on."
 	UI.wrapped(summary, Rect2(38, 500, 842, 64), root, "MutedLabel", 19).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

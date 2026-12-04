@@ -197,6 +197,7 @@ func _process(delta: float) -> void:
 		Sfx.play(&"low_battery")
 		toast("Battery low. Switch off tools you are not using.")
 	_refresh_entities()
+	_update_stars()
 	nearest = &""
 	var closest := 100.0
 	for id in entities:
@@ -459,6 +460,70 @@ func talk_pip() -> void:
 		say("pip_meet")
 	else:
 		say("pip_together" if progress.delivered else "pip_waiting")
+
+
+# --- Jumping: stars, thumps and splashes -----------------------------------------------------
+
+var _star_hint_shown := false
+var _splash_hint_shown := false
+
+
+func _update_stars() -> void:
+	if not is_instance_valid(room) or not is_instance_valid(player):
+		return
+	for star in room.stars():
+		star.lens_on = lens_on
+		star.collected = String(star.id) in progress.stars
+		if not star.is_showing(lens_on):
+			continue
+		if not _star_hint_shown and player.position.distance_to(star.position) < 260:
+			_star_hint_shown = true
+			toast("A lantern star hangs just out of reach. Jump to grab it (Space / B).")
+		if star.can_grab(player.position, player.height):
+			collect_star(star)
+
+
+func collect_star(star: LanternStar) -> void:
+	if not progress.record_star(String(star.id)):
+		return
+	star.collected = true
+	var found: int = progress.stars.size()
+	var total: int = Progress.STAR_IDS.size()
+	Sfx.play(&"star", 1.0 + found * 0.04)
+	hud.burst(star.position - Vector2(0, star.current_height()))
+	if camera_rig:
+		camera_rig.shake(3.0)
+	toast("Lantern star %d of %d" % [found, total])
+	save_game()
+	if found == total:
+		say("stars_all")
+
+
+## Called by Milo after every safe landing. A landing near a hidden star shakes it loose.
+func player_landed(at: Vector2) -> void:
+	if not is_instance_valid(room):
+		return
+	for star in room.stars():
+		if star.hidden_until_thump and not star.revealed and String(star.id) not in progress.stars \
+				and at.distance_to(star.position) < star.thump_radius:
+			star.reveal()
+			Sfx.play(&"thump")
+			if camera_rig and not reduced_motion:
+				camera_rig.shake(4.0)
+			toast("Something shook loose!")
+
+
+## Called by Milo when he comes down in water or on top of a low obstacle.
+func bad_landing(surface: String, at: Vector2) -> void:
+	if surface == "water":
+		Sfx.play(&"splash")
+		hud.burst(at, Color("9fd6e8"))
+		if not _splash_hint_shown:
+			_splash_hint_shown = true
+			toast("Splash! Too far. Milo scrambles back to dry ground.")
+	else:
+		Sfx.play(&"thump", 0.8)
+		toast("No room to land there.")
 
 
 func _discovery(item: Node2D, sound: StringName = &"pickup") -> void:

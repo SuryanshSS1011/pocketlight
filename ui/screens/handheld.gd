@@ -44,7 +44,8 @@ func build() -> void:
 			var names := ["Pip’s invitation", "Nia’s first melody", "Milo’s photograph"]
 			for i in 3:
 				var id: String = ["postcard", "song", "photograph"][i]
-				UI.label(("✓ " if id in progress.memories else "○ ") + names[i], Rect2(18, 72 + i * 43, 390, 41), lcd, "LcdLabel")
+				UI.label(("✓ " if id in progress.memories else "○ ") + names[i], Rect2(18, 66 + i * 35, 390, 34), lcd, "LcdLabel")
+			UI.label("★ Lantern stars  %d / %d" % [progress.stars.size(), progress.STAR_IDS.size()], Rect2(18, 170, 390, 34), lcd, "LcdLabel")
 			first = _lcd_button(lcd, Rect2(18, 209, 390, 44), "Back to tools", func(): _go("tools"))
 		_:
 			if page in progress.echoes:

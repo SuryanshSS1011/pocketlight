@@ -15,6 +15,9 @@ var notes: Array[int] = []
 var batteries: Array[String] = []
 var echoes: Array[String] = []
 var finished := false
+## Optional Lantern Stars, grabbed mid-jump.
+var stars: Array[String] = []
+const STAR_IDS := ["courtyard_bench","courtyard_tree","courtyard_high","workshop_rafter","pond_dock","pond_lily","archive_shelf"]
 const ECHO_IDS := ["garden_echo","pond_echo","archive_echo"]
 const MELODY := [0,2,1]
 
@@ -48,11 +51,16 @@ func record_echo(id: String) -> bool:
 	echoes.append(id)
 	return true
 
+func record_star(id: String) -> bool:
+	if id not in STAR_IDS or id in stars: return false
+	stars.append(id)
+	return true
+
 func complete() -> bool:
 	return delivered and tuned and memories.size()==3
 
 func serialize() -> Dictionary:
-	return {"version":3,"echoes":echoes,"finished":finished,"repaired":repaired,"lens":lens,"speaker":speaker,"pip_joined":pip_joined,"bridge":bridge,"tuned":tuned,"delivered":delivered,"battery":battery,"gentle":gentle,"memories":memories,"circuit":circuit,"batteries":batteries}
+	return {"version":3,"echoes":echoes,"stars":stars,"finished":finished,"repaired":repaired,"lens":lens,"speaker":speaker,"pip_joined":pip_joined,"bridge":bridge,"tuned":tuned,"delivered":delivered,"battery":battery,"gentle":gentle,"memories":memories,"circuit":circuit,"batteries":batteries}
 
 func restore(data: Dictionary) -> void:
 	repaired = bool(data.get("repaired",false))
@@ -83,4 +91,8 @@ func restore(data: Dictionary) -> void:
 	var saved_echoes = data.get("echoes",[])
 	if saved_echoes is Array:
 		for id in saved_echoes: record_echo(str(id))
+	stars.clear()
+	var saved_stars = data.get("stars",[])
+	if saved_stars is Array:
+		for id in saved_stars: record_star(str(id))
 	finished = bool(data.get("finished",false)) and complete()

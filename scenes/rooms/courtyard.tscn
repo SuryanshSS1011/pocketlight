@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/room.gd" id="1_wjtmr"]
 [ext_resource type="Texture2D" path="res://assets/courtyard.png" id="2_8rm27"]
 [ext_resource type="Script" path="res://scripts/interactable.gd" id="3_wlyj1"]
+[ext_resource type="Script" path="res://scripts/lantern_star.gd" id="9_star"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_8ksiu"]
 size = Vector2(1380, 180)
@@ -21,6 +22,9 @@ size = Vector2(590, 105)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_tqftd"]
 size = Vector2(36, 24)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_bench"]
+size = Vector2(205, 46)
 
 [node name="Courtyard" type="Node2D" unique_id=1100366273]
 script = ExtResource("1_wjtmr")
@@ -70,6 +74,14 @@ position = Vector2(975, 622)
 
 [node name="Shape" type="CollisionShape2D" parent="Obstacles/TreeTrunk" unique_id=1463605188]
 shape = SubResource("RectangleShape2D_tqftd")
+
+[node name="Bench" type="StaticBody2D" parent="Obstacles"]
+position = Vector2(148, 590)
+metadata/low = true
+metadata/surface = "stone"
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/Bench"]
+shape = SubResource("RectangleShape2D_bench")
 
 [node name="Actors" type="Node2D" parent="." unique_id=1485195051]
 y_sort_enabled = true
@@ -129,6 +141,26 @@ id = &"battery"
 prompt = "Take spare batteries"
 kind = "battery"
 prop_index = 5
+
+[node name="BenchStar" type="Node2D" parent="Actors"]
+position = Vector2(148, 588)
+script = ExtResource("9_star")
+id = &"courtyard_bench"
+float_height = 58.0
+
+[node name="TreeStar" type="Node2D" parent="Actors"]
+position = Vector2(1088, 604)
+script = ExtResource("9_star")
+id = &"courtyard_tree"
+float_height = 66.0
+hidden_until_thump = true
+thump_radius = 100.0
+
+[node name="PathStar" type="Node2D" parent="Actors"]
+position = Vector2(430, 566)
+script = ExtResource("9_star")
+id = &"courtyard_high"
+float_height = 62.0
 
 [node name="Spawns" type="Node2D" parent="." unique_id=1128416479]
 

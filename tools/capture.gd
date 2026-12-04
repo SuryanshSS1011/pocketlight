@@ -12,12 +12,40 @@ func _ready() -> void:
 		if arg.begins_with("--out="):
 			out = arg.substr(6)
 	DirAccess.make_dir_recursive_absolute(out)
-	if "--jump" in OS.get_cmdline_user_args():
+	if "--stars" in OS.get_cmdline_user_args():
+		_stars_clip.call_deferred()
+	elif "--jump" in OS.get_cmdline_user_args():
 		_jump_clip.call_deferred()
 	elif "--clip" in OS.get_cmdline_user_args():
 		_clip.call_deferred()
 	else:
 		_run.call_deferred()
+
+
+## Milo grabs a lantern star, hops the bench for another, then thumps one out of the tree.
+func _stars_clip() -> void:
+	var game: Game = load("res://scenes/main.tscn").instantiate()
+	game.test_mode = true
+	add_child(game)
+	game.start(false)
+	game._star_hint_shown = true
+	var path_star: Node2D = game.room.find_child("PathStar", true, false)
+	game.player.position = path_star.position + Vector2(-150, 10)
+	await get_tree().create_timer(0.5).timeout
+	game.player.touch_axis = Vector2(1, 0)
+	await get_tree().create_timer(0.62).timeout
+	game.player.jump()
+	await get_tree().create_timer(0.5).timeout
+	game.player.touch_axis = Vector2.ZERO
+	await get_tree().create_timer(0.9).timeout
+	game.player.position = Vector2(148, 680)
+	game.player.touch_axis = Vector2(0, -1)
+	await get_tree().create_timer(0.35).timeout
+	game.player.jump()
+	await get_tree().create_timer(0.6).timeout
+	game.player.touch_axis = Vector2.ZERO
+	await get_tree().create_timer(1.0).timeout
+	get_tree().quit()
 
 
 ## Milo hops along the courtyard path (pass -- --jump).

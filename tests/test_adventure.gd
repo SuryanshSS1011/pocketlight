@@ -214,3 +214,80 @@ func test_jump_only_in_play() -> void:
 	game.player.jump()
 	await wait_physics_frames(4)
 	assert_false(game.player.is_airborne(), "No jumping from inside a menu")
+
+
+func _hop_toward(direction: Vector2, frames := 40) -> void:
+	game.player.touch_axis = direction
+	await wait_physics_frames(4)
+	game.player.jump()
+	await wait_physics_frames(frames)
+	game.player.touch_axis = Vector2.ZERO
+	await wait_physics_frames(4)
+
+
+func test_bench_blocks_walking_but_not_jumping() -> void:
+	game.start(false)
+	game.player.position = Vector2(148, 660)
+	game.player.touch_axis = Vector2(0, -1)
+	await wait_physics_frames(40)
+	game.player.touch_axis = Vector2.ZERO
+	assert_gt(game.player.position.y, 612.0, "Walking stops at the bench")
+	await _hop_toward(Vector2(0, -1), 34)
+	assert_lt(game.player.position.y, 568.0, "A jump clears the bench")
+
+
+func test_jumping_grabs_a_star() -> void:
+	game.start(false)
+	var star: LanternStar = game.room.find_child("PathStar", true, false)
+	game.player.position = star.position
+	assert_false("courtyard_high" in game.progress.stars, "Standing under a star doesn't collect it")
+	await wait_physics_frames(3)
+	assert_false("courtyard_high" in game.progress.stars)
+	game.player.jump()
+	await wait_physics_frames(40)
+	assert_has(game.progress.stars, "courtyard_high", "A jump under the star grabs it")
+	assert_true(star.collected)
+
+
+func test_thump_shakes_a_star_loose() -> void:
+	game.start(false)
+	var star: LanternStar = game.room.find_child("TreeStar", true, false)
+	assert_false(star.is_showing(false), "The tree star starts hidden")
+	game.player.position = star.position + Vector2(-60, 20)
+	game.player.jump()
+	await wait_physics_frames(45)
+	assert_true(star.revealed, "Landing nearby shakes it loose")
+
+
+func test_landing_in_water_returns_to_the_bank() -> void:
+	game.start(false)
+	await game.transition(&"pond", Vector2(480, 560))
+	var start: Vector2 = game.player.position
+	await _hop_toward(Vector2(1, 0), 40)
+	assert_lt(game.player.position.x, 515.0, "Milo is back on the bank after a splash")
+	assert_false(game.room.low_obstacle_at(game.player.position, game.progress).size() > 0, "Not standing in water")
+	assert_lt(game.player.position.distance_to(start), 60.0)
+
+
+func test_water_is_too_wide_to_skip_the_bridge() -> void:
+	game.start(false)
+	await game.transition(&"pond", Vector2(500, 440))
+	game.player.touch_axis = Vector2(1, 0)
+	Input.action_press(&"run")
+	await wait_physics_frames(4)
+	game.player.jump()
+	await wait_physics_frames(45)
+	Input.action_release(&"run")
+	game.player.touch_axis = Vector2.ZERO
+	assert_lt(game.player.position.x, 600.0, "Even a running jump can't cross before the bridge is fixed")
+
+
+func test_stars_save_and_restore() -> void:
+	var Progress = load("res://scripts/progress.gd")
+	var state = Progress.new()
+	assert_true(state.record_star("pond_dock"))
+	assert_false(state.record_star("pond_dock"))
+	assert_false(state.record_star("nope"))
+	var restored = Progress.new()
+	restored.restore(state.serialize())
+	assert_eq(restored.stars, ["pond_dock"])

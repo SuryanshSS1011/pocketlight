@@ -10,6 +10,11 @@ extends Node2D
 ##
 ## Nodes with the `requires_flag` metadata only appear once that progress flag is true.
 ## Obstacles with the `open_when_flag` metadata stop blocking once that flag is true.
+## Obstacles with `low = true` (water, a bench) block walking but can be jumped over; their
+## `surface` metadata ("water" or "stone") decides what happens if Milo lands in one.
+
+## Physics layer for low obstacles. Milo ignores it while airborne.
+const LOW_LAYER := 4
 
 const CELL := 20
 const GRID := Vector2i(64, 40)
@@ -34,6 +39,36 @@ func find_interactable(id: StringName) -> Interactable:
 		if child is Interactable and child.id == id:
 			return child
 	return null
+
+
+func _ready() -> void:
+	if Engine.is_editor_hint():
+		return
+	for body in $Obstacles.get_children():
+		if body is StaticBody2D and body.get_meta("low", false):
+			body.collision_layer = LOW_LAYER
+
+
+func stars() -> Array[LanternStar]:
+	var found: Array[LanternStar] = []
+	for child in actors.get_children():
+		if child is LanternStar:
+			found.append(child)
+	return found
+
+
+## The low obstacle (if any) containing a ground point, as [surface, rect].
+func low_obstacle_at(point: Vector2, state: Object = null) -> Array:
+	for body in $Obstacles.get_children():
+		if not body is StaticBody2D or not body.get_meta("low", false) or _is_open(body, state):
+			continue
+		for shape in body.get_children():
+			if shape is CollisionShape2D and shape.shape is RectangleShape2D and not shape.disabled:
+				var size: Vector2 = shape.shape.size
+				var rect := Rect2(body.position + shape.position - size / 2.0, size)
+				if rect.has_point(point):
+					return [String(body.get_meta("surface", "stone")), rect]
+	return []
 
 
 func spawn_point(spawn_name: StringName) -> Vector2:

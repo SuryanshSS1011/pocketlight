@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/room.gd" id="1_682yl"]
 [ext_resource type="Texture2D" path="res://assets/workshop.png" id="2_3ewvv"]
 [ext_resource type="Script" path="res://scripts/interactable.gd" id="3_qk5f3"]
+[ext_resource type="Script" path="res://scripts/lantern_star.gd" id="9_star"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ufsw7"]
 size = Vector2(1380, 180)
@@ -105,6 +106,13 @@ id = &"battery"
 prompt = "Take spare batteries"
 kind = "battery"
 prop_index = 5
+
+[node name="RafterStar" type="Node2D" parent="Actors"]
+position = Vector2(880, 560)
+script = ExtResource("9_star")
+id = &"workshop_rafter"
+float_height = 70.0
+needs_lens = true
 
 [node name="Spawns" type="Node2D" parent="." unique_id=1017894027]
 

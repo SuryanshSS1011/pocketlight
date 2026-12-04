@@ -131,7 +131,7 @@ func shake(amount: float) -> void:
 
 
 ## Sparkle burst at a world position (pickups, discoveries).
-func burst(at: Vector2) -> void:
+func burst(at: Vector2, tint := Color("fff3c4")) -> void:
 	if game.reduced_motion:
 		return
 	var particles := CPUParticles2D.new()
@@ -148,7 +148,7 @@ func burst(at: Vector2) -> void:
 	particles.scale_amount_min = 2.0
 	particles.scale_amount_max = 4.5
 	var fade := Gradient.new()
-	fade.colors = PackedColorArray([Color("fff3c4"), Color(1.0, 0.8, 0.4, 0.0)])
+	fade.colors = PackedColorArray([tint, Color(tint, 0.0)])
 	particles.color_ramp = fade
 	particles.z_index = 50
 	game.add_child(particles)
