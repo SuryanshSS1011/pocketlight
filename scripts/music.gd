@@ -1,9 +1,7 @@
 class_name Music
 extends RefCounted
-## Picks the music for each part of the game. Tracks load from res://assets/audio/music/;
-## anything missing falls back to the original garden ambience loop.
+## Picks the music for each part of the game. Tracks load from res://assets/audio/music/.
 
-const FALLBACK: AudioStream = preload("res://assets/garden-ambience.wav")
 const TRACKS := {
 	&"title": "title",
 	&"courtyard": "garden",
@@ -20,7 +18,7 @@ static func for_area(area: StringName) -> AudioStream:
 	var path := "res://assets/audio/music/%s.ogg" % TRACKS.get(area, "garden")
 	if ResourceLoader.exists(path):
 		return load(path)
-	return null if area in [&"title", &"ending"] else FALLBACK
+	return null
 
 
 ## Crossfade to the area's track. Does nothing if that track is already playing.
