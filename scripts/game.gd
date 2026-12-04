@@ -282,6 +282,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed(&"interact"):
 		interact()
+	elif event.is_action_pressed(&"jump") and not event.is_echo():
+		player.jump()
 	elif event.is_action_pressed(&"handheld"):
 		show_device()
 	elif event.is_action_pressed(&"lens"):

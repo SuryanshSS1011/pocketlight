@@ -44,6 +44,9 @@ func _ready() -> void:
 	prompt.expand_icon = false
 	prompt.add_theme_constant_override("icon_max_width", 34)
 	prompt.visible = false
+	# HUD buttons never hold focus, so Space always jumps instead of pressing the last button clicked.
+	for b in [handheld, pause, prompt]:
+		b.focus_mode = Control.FOCUS_NONE
 	toast_label = UI.wrapped("", Rect2(230, 620, 820, 68), root, "ToastLabel")
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast_label.modulate.a = 0.0
@@ -69,6 +72,8 @@ func _ready() -> void:
 		knob.set_corner_radius_all(27)
 		touch_knob.add_theme_stylebox_override("panel", knob)
 		touch_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var jump := UI.button("Jump", Rect2(1110, 560, 130, 100), root, func(): game.player.jump())
+		jump.focus_mode = Control.FOCUS_NONE
 
 
 func _process(delta: float) -> void:

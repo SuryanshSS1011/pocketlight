@@ -14,6 +14,15 @@ const WALK_SPEED := 185.0
 const RUN_SPEED := 265.0
 const ACCELERATION := 1750.0
 const BRAKING := 2550.0
+## Jump: a quick hop. Milo stays on the ground plane for collisions; only his height changes.
+const JUMP_SPEED := 520.0
+const GRAVITY := 1900.0
+const JUMP_BUFFER := 0.12
+var height := 0.0
+var vertical_speed := 0.0
+var squash := Vector2.ONE
+var _jump_queued_for := 0.0
+var _squash_tween: Tween
 
 func _ready() -> void:
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
@@ -45,8 +54,10 @@ func _ready() -> void:
 	sprite.stop()
 
 func _draw() -> void:
-	draw_set_transform(Vector2.ZERO,0,Vector2(1,0.32))
-	draw_circle(Vector2.ZERO,23,Color(0.04,0.08,0.13,0.32))
+	# The shadow stays on the ground and shrinks and fades as Milo rises.
+	var lift := clampf(height / 70.0, 0.0, 1.0)
+	draw_set_transform(Vector2.ZERO,0,Vector2(1.0 - lift * 0.35,0.32 * (1.0 - lift * 0.35)))
+	draw_circle(Vector2.ZERO,23,Color(0.04,0.08,0.13,0.38 - lift * 0.1))
 	draw_set_transform(Vector2.ZERO)
 
 func _physics_process(delta: float) -> void:
@@ -55,6 +66,7 @@ func _physics_process(delta: float) -> void:
 		sprite.stop()
 		return
 	phase += delta
+	_update_jump(delta)
 	var axis := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
 	if touch_axis.length_squared() > axis.length_squared():
 		axis = touch_axis
@@ -88,25 +100,89 @@ func _physics_process(delta: float) -> void:
 			stalled_for = 0.0
 	else:
 		stalled_for = 0.0
-	if actual.length() > 13:
+	if is_airborne():
+		# Hold a stride frame in the air, but still turn with the steering.
+		if actual.length() > 13:
+			_update_facing(actual)
+		sprite.pause()
+	elif actual.length() > 13:
 		step_distance += actual.length() * delta
 		if step_distance >= STEP_LENGTH:
 			step_distance = 0.0
 			Sfx.play_variant(game.surface_at(position))
 			if actual.length() > WALK_SPEED + 20:
 				Juice.dust(get_parent(), position + Vector2(0, -2))
-		if absf(actual.x) > absf(actual.y)*1.2 or (direction in [1,3] and absf(actual.x) >= absf(actual.y)*0.8):
-			direction = 1 if actual.x>0 else 3
-		else:
-			direction = 0 if actual.y>0 else 2
-		var facing := str(direction)
-		if sprite.animation != facing or not sprite.is_playing(): sprite.play(facing)
+		_update_facing(actual)
+		if not sprite.is_playing(): sprite.play(str(direction))
 		sprite.speed_scale = clampf(actual.length()/WALK_SPEED,0.55,1.55)
 	else:
 		sprite.stop()
 		sprite.frame = 0
 	var base_scale := 145.0/sprite.sprite_frames.get_frame_texture("0",0).get_height()
-	sprite.scale.y = base_scale*(1+sin(phase*2)*0.006) if actual.length() <= 13 and not game.reduced_motion else base_scale
+	var breathe := 1.0 + sin(phase*2)*0.006 if actual.length() <= 13 and not game.reduced_motion and not is_airborne() else 1.0
+	sprite.scale = Vector2(base_scale * squash.x, base_scale * breathe * squash.y)
+	sprite.position.y = -58 - height
+
+
+func _update_facing(actual: Vector2) -> void:
+	if absf(actual.x) > absf(actual.y)*1.2 or (direction in [1,3] and absf(actual.x) >= absf(actual.y)*0.8):
+		direction = 1 if actual.x>0 else 3
+	else:
+		direction = 0 if actual.y>0 else 2
+	if sprite.animation != str(direction):
+		var frame := sprite.frame
+		sprite.animation = str(direction)
+		sprite.frame = frame
+
+
+func is_airborne() -> bool:
+	return height > 0.0 or vertical_speed > 0.0
+
+
+## Hop. A press just before landing is remembered so quick repeated jumps feel responsive.
+func jump() -> void:
+	if game.mode != "play":
+		return
+	if is_airborne():
+		_jump_queued_for = JUMP_BUFFER
+		return
+	vertical_speed = JUMP_SPEED
+	_jump_queued_for = 0.0
+	Sfx.play(&"jump", randf_range(0.95, 1.06), -6.0)
+	_set_squash(Vector2(0.86, 1.16), 0.16)
+
+
+func _update_jump(delta: float) -> void:
+	_jump_queued_for = maxf(_jump_queued_for - delta, 0.0)
+	if not is_airborne():
+		return
+	vertical_speed -= GRAVITY * delta
+	height += vertical_speed * delta
+	queue_redraw()
+	if height <= 0.0:
+		height = 0.0
+		vertical_speed = 0.0
+		queue_redraw()
+		_land()
+
+
+func _land() -> void:
+	Sfx.play_variant(game.surface_at(position), 0.06, -3.0)
+	Juice.dust(get_parent(), position + Vector2(-10, -2))
+	Juice.dust(get_parent(), position + Vector2(10, -2))
+	_set_squash(Vector2(1.18, 0.84), 0.2)
+	if _jump_queued_for > 0.0:
+		jump.call_deferred()
+
+
+func _set_squash(peak: Vector2, back_after: float) -> void:
+	if game.reduced_motion:
+		return
+	if _squash_tween:
+		_squash_tween.kill()
+	squash = peak
+	_squash_tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_squash_tween.tween_property(self, "squash", Vector2.ONE, back_after)
 
 
 ## Turn to look at a point (used when Milo starts a conversation or uses something).

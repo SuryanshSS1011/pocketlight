@@ -13,8 +13,8 @@ func build() -> void:
 	var bindings := [
 		["Move", "WASD, arrows, left stick, or click"], ["Handheld", "H  ·  Y"],
 		["Run", "Hold Shift  ·  RB"], ["Lens", "L  ·  X"],
-		["Interact", "E  ·  A  ·  click"], ["Speaker", "M  ·  LB"],
-		["Touch", "Drag the pad, or tap"], ["Pause", "Esc  ·  Start"],
+		["Jump", "Space  ·  B"], ["Speaker", "M  ·  LB"],
+		["Interact", "E  ·  A  ·  click"], ["Pause", "Esc  ·  Start"],
 	]
 	for i in bindings.size():
 		var at := Vector2(32 + (i % 2) * 470, 122 + (i / 2) * 37)

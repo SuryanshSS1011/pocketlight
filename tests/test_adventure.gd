@@ -161,7 +161,7 @@ func test_menus_open() -> void:
 
 
 func test_every_action_has_keyboard_and_gamepad() -> void:
-	for action in ["move_left", "move_right", "move_up", "move_down", "run", "interact", "handheld", "lens", "speaker", "pause", "back"]:
+	for action in ["move_left", "move_right", "move_up", "move_down", "run", "jump", "interact", "handheld", "lens", "speaker", "pause", "back"]:
 		assert_true(InputMap.has_action(action), action)
 		var events := InputMap.action_get_events(action)
 		assert_true(events.any(func(e): return e is InputEventKey), "%s has a key" % action)
@@ -190,3 +190,27 @@ func test_milo_stands_beside_characters() -> void:
 	game.interact()
 	assert_eq(game.player.direction, 1, "Milo turns to face Nia")
 	assert_false(game.screen.at_top, "The box stays at the bottom when nobody is behind it")
+
+
+func test_jump_hops_and_lands() -> void:
+	game.start(false)
+	game.player.position = Vector2(400, 500)
+	var ground: Vector2 = game.player.position
+	game.player.jump()
+	await wait_physics_frames(8)
+	assert_true(game.player.is_airborne(), "Milo leaves the ground")
+	assert_gt(game.player.height, 20.0, "The hop has visible height")
+	assert_lt(game.player.sprite.position.y, -70.0, "The sprite rises while the body stays on the ground")
+	assert_lt(game.player.position.distance_to(ground), 1.0, "Jumping alone doesn't move Milo across the floor")
+	game.player.jump()
+	await wait_physics_frames(60)
+	assert_false(game.player.is_airborne(), "Milo lands")
+	assert_eq(game.player.height, 0.0)
+
+
+func test_jump_only_in_play() -> void:
+	game.start(false)
+	game.show_device()
+	game.player.jump()
+	await wait_physics_frames(4)
+	assert_false(game.player.is_airborne(), "No jumping from inside a menu")
