@@ -46,7 +46,7 @@ static func cast_frame(person: String, expression: int = 0) -> AtlasTexture:
 ## Head-and-shoulders crop used by dialogue and menus.
 static func portrait(person: String, expression: int = 0) -> AtlasTexture:
 	if person == "milo":
-		var sheet: Texture2D = load("res://assets/milo.png")
-		return atlas("milo", Rect2(0, 0, sheet.get_width() / 6.0, sheet.get_height() / 4.0 * 0.73))
+		# Frames are re-centred in their 256 px cells, so a fixed crop frames his head and scarf.
+		return atlas("milo", Rect2(28, 4, 200, 186))
 	var cell := _cast_cell()
 	return atlas("cast", Rect2(Vector2(expression, 0 if person == "pip" else 1) * cell, Vector2(cell.x, cell.y * 0.7)))

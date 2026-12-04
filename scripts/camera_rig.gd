@@ -53,6 +53,12 @@ func focus(point: Vector2) -> void:
 		focus_cam.priority = 20
 
 
+## Where a world point will appear on screen once the camera settles.
+func settled_screen_point(world: Vector2) -> Vector2:
+	var cam := focus_cam if focus_cam.priority == 20 else wide
+	return (world - cam.position) * cam.zoom + ROOM_SIZE / 2.0
+
+
 func release() -> void:
 	if focus_cam.priority != 0:
 		focus_cam.priority = 0

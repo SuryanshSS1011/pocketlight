@@ -73,7 +73,12 @@ func set_expression(expression: int) -> void:
 
 
 ## Point the player walks toward to use this.
-func approach_point() -> Vector2:
+## Where Milo stands to use this. Characters are approached from the side Milo is on,
+## so he stops beside them instead of walking into them.
+func approach_point(from := Vector2.INF) -> Vector2:
+	if kind == "npc":
+		var side := -1.0 if from != Vector2.INF and from.x < position.x else 1.0
+		return position + Vector2(side * 92.0, 6)
 	return position + Vector2(0, 35)
 
 

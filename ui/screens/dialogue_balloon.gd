@@ -16,10 +16,13 @@ var text_label: DialogueLabel
 var next_button: Button
 var waiting := false
 var _blip_count := 0
+## Set before opening when the speakers stand low on screen, so the box doesn't hide them.
+var at_top := false
 
 
 func build() -> void:
-	box = UI.panel(Rect2(112, 485, 1056, 270), self, "PaperPanel")
+	var box_y := 36.0 if at_top else 485.0
+	box = UI.panel(Rect2(112, box_y, 1056, 270), self, "PaperPanel")
 	UI.panel(Rect2(0, 0, 222, 270), box, "PlumPanel")
 	portrait = UI.image(null, Rect2(14, -22, 196, 280), box)
 	nameplate = UI.label("", Rect2(252, 17, 600, 46), box, "InkHeadingLabel")
@@ -37,10 +40,10 @@ func build() -> void:
 	var skip := UI.button("Skip", Rect2(252, 195, 120, 46), box, finish)
 	skip.tooltip_text = "Skip this conversation (Esc / B)"
 	if not game.reduced_motion:
-		box.position.y += 40
+		box.position.y += -40 if at_top else 40
 		box.modulate.a = 0.0
 		var tween := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		tween.tween_property(box, "position:y", 485.0, 0.25)
+		tween.tween_property(box, "position:y", box_y, 0.25)
 		tween.tween_property(box, "modulate:a", 1.0, 0.2)
 	focus_later(next_button)
 
