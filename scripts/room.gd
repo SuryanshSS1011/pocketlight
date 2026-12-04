@@ -74,6 +74,14 @@ func in_lamplight(point: Vector2) -> bool:
 	return false
 
 
+func music_stones() -> Array[MusicStone]:
+	var found: Array[MusicStone] = []
+	for child in actors.get_children():
+		if child is MusicStone:
+			found.append(child)
+	return found
+
+
 func stars() -> Array[LanternStar]:
 	var found: Array[LanternStar] = []
 	for child in actors.get_children():

@@ -26,6 +26,9 @@ var _jump_queued_for := 0.0
 var takeoff := Vector2.ZERO
 ## Seconds of safety after a shadow wisp hit (Milo blinks).
 var hurt_for := 0.0
+## Seconds left on Pip's boost: the next jump goes much higher.
+var boost_for := 0.0
+const BOOST := 1.5
 
 var _squash_tween: Tween
 
@@ -72,6 +75,7 @@ func _physics_process(delta: float) -> void:
 		return
 	phase += delta
 	_update_jump(delta)
+	boost_for = maxf(boost_for - delta, 0.0)
 	if hurt_for > 0.0:
 		hurt_for = maxf(hurt_for - delta, 0.0)
 		sprite.modulate.a = 0.45 if fmod(hurt_for, 0.2) < 0.1 and hurt_for > 0.0 else 1.0
@@ -164,7 +168,10 @@ func jump() -> void:
 	if is_airborne():
 		_jump_queued_for = JUMP_BUFFER
 		return
-	vertical_speed = JUMP_SPEED
+	vertical_speed = JUMP_SPEED * (BOOST if boost_for > 0.0 else 1.0)
+	if boost_for > 0.0:
+		boost_for = 0.0
+		game.boost_used()
 	_jump_queued_for = 0.0
 	takeoff = position
 	Sfx.play(&"jump", randf_range(0.95, 1.06), -6.0)

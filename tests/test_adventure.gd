@@ -406,3 +406,51 @@ func test_wisps_fade_once_the_room_is_restored() -> void:
 	await game.transition(&"archive", &"from_pond")
 	for wisp in game.room.wisps():
 		assert_false(wisp.visible, "Archive wisps are gone after the song is restored")
+
+
+func _land_on(stone: MusicStone) -> void:
+	game.player.position = stone.position
+	game.player.jump()
+	await wait_physics_frames(40)
+
+
+func test_music_stones_wake_a_star_after_the_song() -> void:
+	game.start(false)
+	game.progress.pip_joined = true
+	game.progress.bridge = true
+	game.progress.tuned = true
+	await game.transition(&"pond", Vector2(1000, 650))
+	for wisp in game.room.wisps():
+		wisp.visible = false
+	var stones := {}
+	for stone in game.room.music_stones():
+		stones[stone.note] = stone
+	var star: LanternStar = game.room.find_child("StonesStar", true, false)
+	await _land_on(stones[2])
+	assert_true(game.stone_notes.is_empty(), "A wrong first note resets")
+	for note in game.progress.MELODY:
+		await _land_on(stones[note])
+	assert_true(star.revealed, "Hopping Nia's melody wakes the star")
+
+
+func test_pip_boost_reaches_the_high_star() -> void:
+	game.start(false)
+	game.progress.pip_joined = true
+	game.progress.bridge = true
+	game.progress.delivered = true
+	await game.transition(&"archive", &"from_pond")
+	for wisp in game.room.wisps():
+		wisp.visible = false
+	var star: LanternStar = game.room.find_child("HighStar", true, false)
+	game.player.position = star.position
+	game.player.jump()
+	await wait_physics_frames(45)
+	assert_false("archive_high" in game.progress.stars, "A normal jump falls short")
+	game.nearest = &"pip"
+	game.interact()
+	assert_gt(game.player.boost_for, 0.0, "Pip offers a boost")
+	game.end_dialogue()
+	game.player.position = star.position
+	game.player.jump()
+	await wait_physics_frames(50)
+	assert_has(game.progress.stars, "archive_high", "The boosted jump reaches it")

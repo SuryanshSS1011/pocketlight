@@ -166,6 +166,13 @@ patrol = PackedVector2Array(-90, 0, 90, 0)
 speed = 70.0
 gone_when_flag = "tuned"
 
+[node name="HighStar" type="Node2D" parent="Actors"]
+position = Vector2(480, 330)
+script = ExtResource("9_star")
+id = &"archive_high"
+float_height = 130.0
+needs_boost = true
+
 [node name="Spawns" type="Node2D" parent="." unique_id=256565356]
 
 [node name="default" type="Marker2D" parent="Spawns" unique_id=1674996003]

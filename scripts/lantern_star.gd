@@ -13,6 +13,8 @@ extends Node2D
 @export var needs_lens := false
 @export var hidden_until_thump := false
 @export var thump_radius := 90.0
+## Too high for a normal jump: Pip has to give Milo a boost.
+@export var needs_boost := false
 
 const GRAB_RADIUS := 38.0
 

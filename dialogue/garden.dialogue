@@ -95,3 +95,8 @@ Milo: Echo saved: The blank page. You can revisit it in your handheld.
 Milo: That’s every lantern star. The whole garden is glowing, right up to the treetops.
 Milo: Nia used to say the stars only come down for people who look up. I think I finally did.
 => END
+
+~ pip_boost
+Pip: See that star up near the shelves? Too high for you. Lucky you’ve got a friend with springy legs.
+Pip: I’ll crouch, you jump off my back. Up you go. Mind the tail!
+=> END

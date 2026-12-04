@@ -17,7 +17,7 @@ var echoes: Array[String] = []
 var finished := false
 ## Optional Lantern Stars, grabbed mid-jump.
 var stars: Array[String] = []
-const STAR_IDS := ["courtyard_bench","courtyard_tree","courtyard_high","workshop_rafter","pond_dock","pond_lily","archive_shelf"]
+const STAR_IDS := ["courtyard_bench","courtyard_tree","courtyard_high","workshop_rafter","pond_dock","pond_lily","pond_stones","archive_shelf","archive_high"]
 const ECHO_IDS := ["garden_echo","pond_echo","archive_echo"]
 const MELODY := [0,2,1]
 

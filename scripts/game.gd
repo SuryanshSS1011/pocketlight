@@ -532,8 +532,26 @@ func talk_pip() -> void:
 		pip_arriving = true
 		save_game()
 		say("pip_meet")
+	elif _boost_target() != null:
+		player.boost_for = 8.0
+		entities.pip.set_expression(2)
+		say("pip_boost")
 	else:
 		say("pip_together" if progress.delivered else "pip_waiting")
+
+
+## An uncollected star in this room that only a Pip boost can reach.
+func _boost_target() -> LanternStar:
+	for star in room.stars():
+		if star.needs_boost and String(star.id) not in progress.stars:
+			return star
+	return null
+
+
+func boost_used() -> void:
+	Sfx.play(&"jump", 1.25)
+	if entities.has("pip"):
+		entities.pip.set_expression(3)
 
 
 # --- Jumping: stars, thumps and splashes -----------------------------------------------------
@@ -546,6 +564,8 @@ var _splash_hint_shown := false
 func _update_stars() -> void:
 	if not is_instance_valid(room) or not is_instance_valid(player):
 		return
+	for stone in room.music_stones():
+		stone.hint = (Progress.MELODY.find(stone.note) + 1) if progress.gentle and progress.tuned and "pond_stones" not in progress.stars else 0
 	for star in room.stars():
 		star.lens_on = lens_on
 		star.collected = String(star.id) in progress.stars
@@ -574,10 +594,14 @@ func collect_star(star: LanternStar) -> void:
 		say("stars_all")
 
 
-## Called by Milo after every safe landing. A landing near a hidden star shakes it loose.
+## Called by Milo after every safe landing. A landing near a hidden star shakes it loose,
+## and landing on a singing stone plays its note.
 func player_landed(at: Vector2) -> void:
 	if not is_instance_valid(room):
 		return
+	for stone in room.music_stones():
+		if stone.hit(at):
+			_play_stone(stone)
 	for star in room.stars():
 		if star.hidden_until_thump and not star.revealed and String(star.id) not in progress.stars \
 				and at.distance_to(star.position) < star.thump_radius:
@@ -586,6 +610,34 @@ func player_landed(at: Vector2) -> void:
 			if camera_rig and not reduced_motion:
 				camera_rig.shake(4.0)
 			toast("Something shook loose!")
+
+
+var stone_notes: Array[int] = []
+
+
+func _play_stone(stone: MusicStone) -> void:
+	stone.ring()
+	Sfx.play([&"note_low", &"note_middle", &"note_high"][stone.note])
+	if not progress.tuned or "pond_stones" in progress.stars:
+		if not progress.tuned:
+			toast("The stone hums a note, as if it’s waiting for a song.")
+		return
+	stone_notes.append(stone.note)
+	var expected: int = Progress.MELODY[stone_notes.size() - 1]
+	if stone.note != expected:
+		stone_notes.clear()
+		Sfx.play(&"back", 0.8)
+		toast("The tune slips away. Start again from the first note.")
+		return
+	if stone_notes.size() == Progress.MELODY.size():
+		stone_notes.clear()
+		for star in room.stars():
+			if star.id == &"pond_stones":
+				star.reveal()
+		for s in room.music_stones():
+			s.ring()
+		Sfx.play(&"puzzle_solved")
+		toast("Nia’s melody rings across the water, and a star rises from the stones!")
 
 
 ## Called by Milo when he comes down in water or on top of a low obstacle.
