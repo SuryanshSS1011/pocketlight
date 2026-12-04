@@ -1,4 +1,5 @@
 extends CharacterBody2D
+## Milo: movement from keyboard, gamepad, touch pad or a click-to-walk route.
 
 var game: Node2D
 var sprite: AnimatedSprite2D
@@ -52,11 +53,11 @@ func _physics_process(delta: float) -> void:
 		sprite.stop()
 		return
 	phase += delta
-	var axis := Vector2(float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT))-float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)),float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN))-float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
+	var axis := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
 	if touch_axis.length_squared() > axis.length_squared():
 		axis = touch_axis
 	var manual := axis.length() > 0.10
-	var speed := RUN_SPEED if Input.is_physical_key_pressed(KEY_SHIFT) else WALK_SPEED
+	var speed := RUN_SPEED if Input.is_action_pressed(&"run") else WALK_SPEED
 	if manual:
 		route.clear()
 		game.pending = ""

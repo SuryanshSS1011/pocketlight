@@ -1,0 +1,115 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/room.gd" id="1_682yl"]
+[ext_resource type="Texture2D" path="res://assets/workshop.png" id="2_3ewvv"]
+[ext_resource type="Script" path="res://scripts/interactable.gd" id="3_qk5f3"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ufsw7"]
+size = Vector2(1380, 180)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_tsxw4"]
+size = Vector2(1380, 60)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_k6j67"]
+size = Vector2(140, 800)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_rk7sr"]
+size = Vector2(100, 800)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_smrci"]
+size = Vector2(940, 120)
+
+[node name="Workshop" type="Node2D" unique_id=1054565915]
+script = ExtResource("1_682yl")
+room_id = &"workshop"
+display_name = "Nia’s Workshop"
+
+[node name="Background" type="Sprite2D" parent="." unique_id=550712149]
+z_index = -20
+scale = Vector2(0.8070618, 0.8064516)
+texture = ExtResource("2_3ewvv")
+centered = false
+
+[node name="Obstacles" type="Node2D" parent="." unique_id=1145648543]
+
+[node name="TopEdge" type="StaticBody2D" parent="Obstacles" unique_id=942830910]
+position = Vector2(640, 40)
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/TopEdge" unique_id=1838733603]
+shape = SubResource("RectangleShape2D_ufsw7")
+
+[node name="BottomEdge" type="StaticBody2D" parent="Obstacles" unique_id=514915083]
+position = Vector2(640, 810)
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/BottomEdge" unique_id=621510811]
+shape = SubResource("RectangleShape2D_tsxw4")
+
+[node name="LeftEdge" type="StaticBody2D" parent="Obstacles" unique_id=751295462]
+position = Vector2(20, 400)
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/LeftEdge" unique_id=1593288622]
+shape = SubResource("RectangleShape2D_k6j67")
+
+[node name="RightEdge" type="StaticBody2D" parent="Obstacles" unique_id=715343729]
+position = Vector2(1250, 400)
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/RightEdge" unique_id=747907512]
+shape = SubResource("RectangleShape2D_rk7sr")
+
+[node name="Bench" type="StaticBody2D" parent="Obstacles" unique_id=1598816538]
+position = Vector2(630, 180)
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/Bench" unique_id=720433486]
+shape = SubResource("RectangleShape2D_smrci")
+
+[node name="Actors" type="Node2D" parent="." unique_id=1356299187]
+y_sort_enabled = true
+
+[node name="Nia" type="Node2D" parent="Actors" unique_id=931677521]
+position = Vector2(478, 360)
+script = ExtResource("3_qk5f3")
+id = &"nia"
+prompt = "Ask Nia about the handheld"
+kind = "npc"
+character = "nia"
+
+[node name="Circuit" type="Node2D" parent="Actors" unique_id=1754697355]
+position = Vector2(680, 286)
+script = ExtResource("3_qk5f3")
+id = &"circuit"
+prompt = "Repair the lantern circuit"
+kind = "puzzle"
+prop_index = 2
+
+[node name="Photograph" type="Node2D" parent="Actors" unique_id=1844312379]
+position = Vector2(1040, 447)
+script = ExtResource("3_qk5f3")
+id = &"photograph"
+prompt = "Inspect the old photograph"
+kind = "memory"
+prop_index = 4
+
+[node name="Courtyard" type="Node2D" parent="Actors" unique_id=410299780]
+position = Vector2(650, 728)
+script = ExtResource("3_qk5f3")
+id = &"courtyard"
+prompt = "Return to the courtyard"
+kind = "door"
+target_room = &"courtyard"
+target_spawn = &"from_workshop"
+
+[node name="Battery" type="Node2D" parent="Actors" unique_id=1962943933]
+position = Vector2(320, 412)
+script = ExtResource("3_qk5f3")
+id = &"battery"
+prompt = "Take spare batteries"
+kind = "battery"
+prop_index = 5
+
+[node name="Spawns" type="Node2D" parent="." unique_id=1017894027]
+
+[node name="default" type="Marker2D" parent="Spawns" unique_id=803991012]
+position = Vector2(640, 600)
+
+[node name="from_courtyard" type="Marker2D" parent="Spawns" unique_id=2050919333]
+position = Vector2(640, 647)

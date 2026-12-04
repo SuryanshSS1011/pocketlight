@@ -1,3 +1,4 @@
+class_name UIArt
 extends RefCounted
 
 static func rule(parent: Control, rect: Rect2, color: Color) -> void:

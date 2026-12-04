@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://dldg1vthq7h66"
-path="res://.godot/imported/title-font.ttf-213a8f2a7431dde789b4c1a3deb082e8.fontdata"
+uid="uid://ddxxr0n2wwwo"
+path="res://.godot/imported/nunito.ttf-339809d395cbeced8b96e16891a5583e.fontdata"
 
 [deps]
 
-source_file="res://assets/title-font.ttf"
-dest_files=["res://.godot/imported/title-font.ttf-213a8f2a7431dde789b4c1a3deb082e8.fontdata"]
+source_file="res://assets/nunito.ttf"
+dest_files=["res://.godot/imported/nunito.ttf-339809d395cbeced8b96e16891a5583e.fontdata"]
 
 [params]
 

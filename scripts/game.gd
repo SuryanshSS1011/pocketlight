@@ -1,0 +1,706 @@
+class_name Game
+extends Node2D
+## Runs Pocketlight: loads room scenes, routes interactions, owns saving and settings,
+## and opens UI screens. Story state lives in Progress (scripts/progress.gd); dialogue
+## text lives in dialogue/garden.dialogue; room layouts live in scenes/rooms/.
+
+signal room_changed(id: StringName)
+
+const Progress = preload("res://scripts/progress.gd")
+const Actor = preload("res://scripts/actor.gd")
+const DIALOGUE: Resource = preload("res://dialogue/garden.dialogue")
+const SAVE := "user://lantern-garden-2d.json"
+const SAVE_PENDING := "user://lantern-garden-2d.tmp"
+const SETTINGS := "user://settings-2d.cfg"
+const ROOMS := {
+	&"courtyard": preload("res://scenes/rooms/courtyard.tscn"),
+	&"workshop": preload("res://scenes/rooms/workshop.tscn"),
+	&"pond": preload("res://scenes/rooms/pond.tscn"),
+	&"archive": preload("res://scenes/rooms/archive.tscn"),
+}
+const ROOM_NAMES := {"courtyard": "The Lantern Garden", "workshop": "Nia’s Workshop", "pond": "Moonpond", "archive": "The Old Archive"}
+## id: [journal title, tool that reveals it, quote]
+const ECHOES := {
+	"garden_echo": ["Nia’s first light", "lens", "Nia: ‘I made this lantern so you could find us when the road brought you back.’"],
+	"pond_echo": ["A promise at Moonpond", "speaker", "Pip: ‘If you miss next summer, I’ll keep the letter. There’s always a summer after that.’"],
+	"archive_echo": ["The blank page", "both", "Milo: ‘I left a page for the next trip. I think I was afraid there wouldn’t be one.’"],
+}
+const INTERACT_RANGE := 88.0
+const TOUCH_CENTER := Vector2(115, 685)
+const AMBIENCE: AudioStream = preload("res://assets/garden-ambience.wav")
+const SONG: AudioStream = preload("res://assets/memory-song.wav")
+
+var progress = Progress.new()
+var mode := "title"
+var room_id: StringName = &"courtyard"
+var room: Room
+var player: CharacterBody2D
+var nav: AStarGrid2D
+## id -> Interactable for the current room.
+var entities: Dictionary = {}
+var nearest: StringName = &""
+var pending: StringName = &""
+var lens_on := false
+var speaker_on := false
+var pip_arriving := false
+var low_power_warned := false
+var room_visited: Array[String] = []
+var time := 0.0
+
+# Settings
+var sound_enabled := true
+var volumes := {"Master": 0.7, "Music": 0.8, "SFX": 0.9, "UI": 0.7}
+var reduced_motion := false:
+	set(value):
+		reduced_motion = value
+		Juice.reduced_motion = value
+
+var hud: Hud
+var screen: Screen
+var screen_layer: CanvasLayer
+var fader: Fader
+var song_player: AudioStreamPlayer
+var touch_index := -1
+var test_mode := false
+
+
+func _ready() -> void:
+	test_mode = test_mode or "--test" in OS.get_cmdline_user_args()
+	UI.compact = DisplayServer.is_touchscreen_available() or DisplayServer.window_get_size().y < 520
+	song_player = AudioStreamPlayer.new()
+	song_player.stream = SONG
+	song_player.bus = &"SFX"
+	song_player.volume_db = -8
+	song_player.finished.connect(func():
+		if sound_enabled and speaker_on: song_player.play())
+	add_child(song_player)
+	hud = Hud.new()
+	hud.game = self
+	add_child(hud)
+	screen_layer = CanvasLayer.new()
+	screen_layer.layer = 5
+	add_child(screen_layer)
+	fader = Fader.new()
+	add_child(fader)
+	load_settings()
+	load_room(&"courtyard", &"default")
+	show_title()
+
+
+# --- Rooms ---------------------------------------------------------------------------------
+
+func load_room(id: StringName, spawn: Variant = &"default") -> void:
+	if is_instance_valid(room):
+		remove_child(room)
+		room.queue_free()
+	room_id = id
+	if String(id) not in room_visited:
+		room_visited.append(String(id))
+	room = ROOMS[id].instantiate()
+	add_child(room)
+	move_child(room, 0)
+	room.apply_flags(progress)
+	entities.clear()
+	for item in room.actors.get_children():
+		if item is Interactable:
+			entities[String(item.id)] = item
+	pending = &""
+	nearest = &""
+	player = CharacterBody2D.new()
+	player.set_script(Actor)
+	player.game = self
+	var point: Vector2 = spawn if spawn is Vector2 else room.spawn_point(spawn)
+	player.position = Vector2(clampf(point.x, 110, 1180), clampf(point.y, 160, 755))
+	room.actors.add_child(player)
+	nav = room.build_navigation(progress)
+	if id == &"pond" and progress.pip_joined:
+		_place_pip_on_plate(not progress.bridge and pip_arriving)
+	_refresh_entities()
+	hud.refresh()
+	room_changed.emit(id)
+	queue_redraw()
+
+
+func _place_pip_on_plate(walking: bool) -> void:
+	if not walking and entities.has("pip"):
+		entities.pip.position = room.spawn_point(&"pip_plate")
+
+
+## Walk through a door: fade out, swap rooms, fade in.
+func transition(id: StringName, spawn: Variant = &"default") -> void:
+	lens_on = false
+	speaker_on = false
+	song_player.stop()
+	if not test_mode and is_inside_tree():
+		mode = "transition"
+		await fader.fade_out()
+	load_room(id, spawn)
+	save_game()
+	if mode == "transition":
+		mode = "play"
+	hud.show_room_card(ROOM_NAMES[String(id)])
+	if not test_mode:
+		await fader.fade_in()
+
+
+func echo_visible(id: String) -> bool:
+	if id not in ECHOES or id in progress.echoes:
+		return false
+	match ECHOES[id][1]:
+		"lens": return lens_on
+		"speaker": return speaker_on and progress.bridge
+		"both": return lens_on and speaker_on
+	return false
+
+
+func _refresh_entities() -> void:
+	for id in entities:
+		var item: Interactable = entities[id]
+		var show := true
+		if item.kind == "echo":
+			show = echo_visible(id)
+		elif id in ["postcard", "photograph"]:
+			show = id not in progress.memories
+		elif id == "battery":
+			var battery_id := "garden" if room_id == &"courtyard" else String(room_id)
+			show = battery_id not in progress.batteries and (room_id != &"courtyard" or (progress.lens and lens_on))
+		item.visible = show
+	if room_id == &"pond" and entities.has("pip"):
+		entities.pip.set_expression(0 if not progress.bridge else (3 if progress.delivered else 2))
+
+
+# --- Frame update --------------------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	time += delta
+	if mode != "play":
+		return
+	if progress.drain(delta, lens_on, speaker_on):
+		_battery_ran_out()
+	if progress.battery > 25:
+		low_power_warned = false
+	elif not low_power_warned:
+		low_power_warned = true
+		toast("Battery low. Switch off tools you are not using.")
+	_refresh_entities()
+	nearest = &""
+	var closest := 100.0
+	for id in entities:
+		var item: Interactable = entities[id]
+		if not item.visible:
+			continue
+		var distance := player.position.distance_to(item.position)
+		if distance < closest:
+			closest = distance
+			nearest = id
+	if not pending.is_empty():
+		if not entities.has(pending) or not entities[pending].visible:
+			pending = &""
+		elif player.position.distance_to(entities[pending].position) < INTERACT_RANGE:
+			nearest = pending
+			pending = &""
+			player.route.clear()
+			interact()
+	if room_id == &"pond" and pip_arriving and entities.has("pip"):
+		var target := room.spawn_point(&"pip_plate")
+		var pip: Interactable = entities.pip
+		pip.position = pip.position.move_toward(target, 95 * delta)
+		if pip.position.distance_to(target) < 3:
+			pip_arriving = false
+	for id in ["nia", "pip"]:
+		if entities.has(id) and is_instance_valid(entities[id].sprite):
+			entities[id].sprite.rotation = 0.0 if reduced_motion else sin(time * 2.1 + id.length()) * 0.012
+	hud.refresh()
+	queue_redraw()
+
+
+func _battery_ran_out() -> void:
+	progress.battery = 45
+	lens_on = false
+	speaker_on = false
+	song_player.stop()
+	toast("Nia lends you fresh batteries. Your discoveries are safe.")
+	load_room(&"courtyard", Vector2(500, 590))
+	save_game()
+
+
+func _draw() -> void:
+	if mode == "title":
+		return
+	if room_id == &"courtyard" and progress.repaired:
+		for i in 5:
+			draw_circle(Vector2(810, 405), 35 + i * 13, Color(1, 0.75, 0.32, 0.025 + (0.0 if reduced_motion else sin(time * 2.0) * 0.006)))
+	if room_id == &"pond":
+		if not progress.bridge and lens_on:
+			for i in 5:
+				draw_circle(Vector2(546 + i * 48, 435 + sin(i) * 12), 14, Color(0.88, 0.92, 0.65, 0.65))
+		if progress.pip_joined:
+			draw_circle(Vector2(442, 522), 23, Color(0.91, 0.75, 0.40, 0.22))
+	if room_id == &"archive" and speaker_on:
+		for i in 5:
+			var radius := fmod(time * 45 + i * 40, 180)
+			draw_arc(Vector2(650, 327), radius, 0, TAU, 48, Color(0.52, 0.83, 0.9, (1 - radius / 180) * 0.22), 2)
+	for i in (0 if reduced_motion else 20):
+		var p := Vector2(100 + fmod(i * 113.0, 1090), 275 + fmod(i * 89.0, 465))
+		p += Vector2(sin(time * .6 + i) * 8, cos(time * .5 + i) * 6)
+		draw_circle(p, 1.2 + sin(time + i) * 0.5, Color(1, 0.86, 0.49, 0.25 + sin(time * 1.2 + i) * 0.18))
+	for id in ECHOES:
+		if entities.has(id) and echo_visible(id):
+			var center: Vector2 = entities[id].position - Vector2(0, 30)
+			var glow := Color("f7da8a") if ECHOES[id][1] == "lens" else Color("a7e6e0")
+			draw_circle(center, 19, Color(glow, 0.14))
+			draw_arc(center, 14 if reduced_motion else 14 + sin(time * 3) * 2, 0, TAU, 24, glow, 2.0, true)
+			draw_colored_polygon(PackedVector2Array([center + Vector2(0, -8), center + Vector2(6, 0), center + Vector2(0, 8), center + Vector2(-6, 0)]), glow)
+	if is_instance_valid(player) and not player.route.is_empty():
+		var destination: Vector2 = player.route[-1]
+		var marker := Color("fff0c6") if pending.is_empty() else Color("efba71")
+		draw_arc(destination, 12, 0, TAU, 28, Color(marker, 0.84), 2, true)
+		draw_circle(destination, 3, marker, true, -1, true)
+		if not reduced_motion:
+			for i in range(2, mini(player.route.size() - 1, 13), 3):
+				draw_circle(player.route[i], 2.2, Color(marker, 0.54), true, -1, true)
+	if not nearest.is_empty() and entities.has(nearest):
+		var ring_radius := 29.0 if reduced_motion else 29.0 + sin(time * 4.0) * 1.5
+		draw_arc(entities[nearest].position + Vector2(0, 5), ring_radius, 0, TAU, 36, Color(0.98, 0.86, 0.56, 0.7), 2)
+
+
+# --- Input ---------------------------------------------------------------------------------
+
+func _unhandled_input(event: InputEvent) -> void:
+	if mode != "play":
+		return
+	if event.is_action_pressed(&"interact"):
+		interact()
+	elif event.is_action_pressed(&"handheld"):
+		show_device()
+	elif event.is_action_pressed(&"lens"):
+		toggle_lens()
+	elif event.is_action_pressed(&"speaker"):
+		toggle_speaker()
+	elif event.is_action_pressed(&"pause"):
+		show_pause()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		click_world(event.position)
+	elif event is InputEventScreenTouch:
+		if event.pressed and touch_index == -1 and event.position.distance_to(TOUCH_CENTER) < 84:
+			touch_index = event.index
+			player.touch_axis = ((event.position - TOUCH_CENTER) / 52).limit_length()
+		elif not event.pressed and event.index == touch_index:
+			player.touch_axis = Vector2.ZERO
+			touch_index = -1
+		elif event.pressed:
+			click_world(event.position)
+	elif event is InputEventScreenDrag and event.index == touch_index:
+		player.touch_axis = ((event.position - TOUCH_CENTER) / 52).limit_length()
+
+
+func click_world(point: Vector2) -> void:
+	pending = &""
+	var best := INF
+	for id in entities:
+		var item: Interactable = entities[id]
+		if item.visible and item.hit(point):
+			var distance := point.distance_squared_to(item.hit_center())
+			if distance < best:
+				best = distance
+				pending = id
+	if not pending.is_empty():
+		if player.position.distance_to(entities[pending].position) < INTERACT_RANGE:
+			nearest = pending
+			pending = &""
+			player.route.clear()
+			player.velocity = Vector2.ZERO
+			interact()
+			return
+		point = entities[pending].approach_point()
+	walk_to(point)
+
+
+func walk_to(point: Vector2) -> void:
+	var start_cell := Vector2i(player.position / Room.CELL)
+	var end_cell := Vector2i(clampi(int(point.x / Room.CELL), 0, Room.GRID.x - 1), clampi(int(point.y / Room.CELL), 0, Room.GRID.y - 1))
+	player.route.clear()
+	if nav.is_in_boundsv(start_cell):
+		if not nav.is_point_solid(end_cell):
+			player.route = nav.get_point_path(start_cell, end_cell)
+		else:
+			var candidates: Array[Vector2i] = []
+			for x in range(maxi(0, end_cell.x - 5), mini(Room.GRID.x, end_cell.x + 6)):
+				for y in range(maxi(0, end_cell.y - 5), mini(Room.GRID.y, end_cell.y + 6)):
+					if not nav.is_point_solid(Vector2i(x, y)):
+						candidates.append(Vector2i(x, y))
+			candidates.sort_custom(func(a, b): return Vector2(a - end_cell).length_squared() < Vector2(b - end_cell).length_squared())
+			for cell in candidates:
+				player.route = nav.get_point_path(start_cell, cell)
+				if not player.route.is_empty():
+					break
+	if player.route.is_empty():
+		pending = &""
+		toast("That path is blocked. Try another way.")
+	elif player.route.size() > 1 and player.position.distance_to(player.route[0]) < 16:
+		player.route.remove_at(0)
+
+
+# --- Story ---------------------------------------------------------------------------------
+
+func interact() -> void:
+	if mode != "play" or not entities.has(nearest):
+		return
+	var id := String(nearest)
+	var item: Interactable = entities[id]
+	if item.kind == "echo":
+		if echo_visible(id) and progress.record_echo(id):
+			_discovery(item)
+			save_game()
+			say(id)
+		return
+	if item.kind == "door":
+		if id == "pond" and room_id == &"courtyard" and not progress.repaired:
+			toast("The crossing is dark. Nia can repair your handheld first.")
+		elif id == "archive" and not progress.bridge:
+			toast("The archive is across the water. Find a way over the pond.")
+		else:
+			transition(item.target_room, item.target_spawn)
+		return
+	match id:
+		"nia":
+			say("nia_hints" if progress.repaired else "nia_intro")
+		"lamp":
+			say("lamp_lit" if progress.repaired else "lamp_dark")
+		"tree":
+			toast("The lens reveals a pair of spare batteries behind the blossoms." if lens_on else "Something glints between the roots. Try the handheld’s lens.")
+		"circuit":
+			if progress.repaired:
+				say("nia_circuit_done")
+			else:
+				open_screen(CircuitPuzzle.new(), "circuit")
+		"battery":
+			var battery_id := "garden" if room_id == &"courtyard" else String(room_id)
+			if battery_id in progress.batteries or (room_id == &"courtyard" and not lens_on):
+				return
+			progress.batteries.append(battery_id)
+			progress.battery = minf(100, progress.battery + 35)
+			_discovery(item)
+			item.visible = false
+			toast("Fresh batteries. Charge is now %d%%." % ceili(progress.battery))
+			save_game()
+		"photograph":
+			if progress.collect("photograph"):
+				_discovery(item)
+				save_game()
+				say("photograph")
+		"pip":
+			talk_pip()
+		"lever":
+			if progress.bridge:
+				toast("Pip has secured the crossing. It is safe to return whenever you like.")
+			elif not lens_on:
+				toast("The mechanism has a hidden connection. Switch on your lens to inspect it.")
+			elif not progress.pip_joined:
+				toast("The lever needs a friend on the pressure plate. Ask Pip for help.")
+			elif pip_arriving:
+				toast("Give Pip a moment to reach the plate.")
+			else:
+				progress.bridge = true
+				load_room(&"pond", player.position)
+				_place_pip_on_plate(false)
+				hud.shake(6.0)
+				Sfx.play(&"chime", 0.8)
+				save_game()
+				say("pip_bridge")
+		"postcard":
+			if progress.bridge and progress.collect("postcard"):
+				_discovery(item)
+				save_game()
+				say("postcard")
+		"melody":
+			if not speaker_on:
+				toast("The music pedestal is silent. Switch on the handheld’s speaker.")
+			elif progress.tuned:
+				say("melody_known")
+			else:
+				song_player.stop()
+				open_screen(MelodyPuzzle.new(), "melody")
+		"beacon":
+			if progress.complete():
+				show_ending()
+			else:
+				toast("The beacon needs Pip’s returned postcard, the song, and Milo’s photograph.")
+
+
+func talk_pip() -> void:
+	if "postcard" in progress.memories and not progress.delivered:
+		progress.delivered = true
+		save_game()
+		say("pip_delivered")
+	elif not progress.pip_joined:
+		progress.pip_joined = true
+		pip_arriving = true
+		save_game()
+		say("pip_meet")
+	else:
+		say("pip_together" if progress.delivered else "pip_waiting")
+
+
+func _discovery(item: Node2D) -> void:
+	Sfx.play(&"chime")
+	hud.burst(item.position - Vector2(0, 30))
+
+
+## Called by CircuitPuzzle when every dial lines up.
+func finish_circuit() -> void:
+	progress.repaired = true
+	progress.lens = true
+	progress.speaker = true
+	progress.battery = 100
+	Sfx.play(&"chime")
+	save_game()
+	say("nia_repaired")
+
+
+## Called by MelodyPuzzle when the tune is repeated correctly.
+func finish_melody() -> void:
+	progress.collect("song")
+	Sfx.play(&"chime")
+	save_game()
+	say("melody_solved")
+
+
+func toggle_lens() -> void:
+	if not progress.lens:
+		toast("Nia can install a lens after the workshop circuit is repaired.")
+		return
+	lens_on = not lens_on
+	Sfx.ui(&"lens_on" if lens_on else &"lens_off")
+	toast("The lens reveals forgotten connections and hidden batteries." if lens_on else "Lens off. You are saving power.")
+
+
+func toggle_speaker() -> void:
+	if not progress.speaker:
+		toast("The handheld needs Nia’s speaker upgrade first.")
+		return
+	speaker_on = not speaker_on
+	if speaker_on and sound_enabled:
+		song_player.play()
+	else:
+		song_player.stop()
+	toast("The speaker traces forgotten music. The archive is listening." if speaker_on else "Speaker off. You are saving power.")
+
+
+func current_objective() -> String:
+	if progress.finished: return "Explore the garden and find any echoes you missed."
+	if not progress.repaired: return "Repair the lantern circuit." if room_id == &"workshop" else "Find Nia beside the workshop door."
+	if not progress.pip_joined: return "Find Pip beside the broken Moonpond crossing."
+	if not progress.bridge: return "Use the lens. Let Pip hold the crossing plate."
+	if "postcard" not in progress.memories: return "Explore the far shore for Pip’s postcard."
+	if not progress.delivered: return "Return the postcard to Pip."
+	if not progress.tuned: return "Listen to the archive’s forgotten melody."
+	if "photograph" not in progress.memories: return "The workshop holds one more memory."
+	return "Bring every memory to the archive’s save beacon."
+
+
+func toast(text: String) -> void:
+	hud.toast(text)
+
+
+# --- Screens -------------------------------------------------------------------------------
+
+func open_screen(next: Screen, next_mode: String) -> Screen:
+	close_screen()
+	mode = next_mode
+	hud.visible = false
+	if is_instance_valid(player):
+		player.route.clear()
+		player.touch_axis = Vector2.ZERO
+	pending = &""
+	touch_index = -1
+	screen = next
+	screen.game = self
+	screen_layer.add_child(screen)
+	screen.build()
+	return screen
+
+
+func close_screen() -> void:
+	if is_instance_valid(screen):
+		screen.queue_free()
+		screen_layer.remove_child(screen)
+	screen = null
+
+
+func resume() -> void:
+	close_screen()
+	hud.visible = true
+	mode = "play"
+	hud.refresh()
+
+
+## Start a dialogue cue from dialogue/garden.dialogue.
+func say(cue: String) -> void:
+	var balloon: DialogueBalloon = open_screen(DialogueBalloon.new(), "dialogue")
+	balloon.start(DIALOGUE, cue, [self, progress])
+
+
+## Skip the rest of the current conversation (used by tests and the Skip button).
+func end_dialogue() -> void:
+	if mode == "dialogue" and screen is DialogueBalloon:
+		screen.finish()
+
+
+func show_title() -> void:
+	mode = "title"
+	lens_on = false
+	speaker_on = false
+	song_player.stop()
+	if Engine.has_singleton("SoundManager"):
+		Engine.get_singleton("SoundManager").stop_music(1.0)
+	open_screen(TitleScreen.new(), "title")
+
+
+func show_pause() -> void:
+	if mode != "play":
+		return
+	save_game()
+	open_screen(PauseMenu.new(), "pause")
+
+
+func show_controls(from_home := false) -> void:
+	var settings: SettingsScreen = SettingsScreen.new()
+	settings.from_home = from_home
+	open_screen(settings, "controls")
+
+
+func show_cast() -> void:
+	open_screen(CastScreen.new(), "cast")
+
+
+func show_device(page := "tools") -> void:
+	if mode not in ["play", "device"]:
+		return
+	var handheld: Handheld = Handheld.new()
+	handheld.page = page
+	open_screen(handheld, "device")
+
+
+func show_ending() -> void:
+	progress.finished = true
+	lens_on = false
+	speaker_on = false
+	song_player.stop()
+	Sfx.play(&"chime")
+	save_game()
+	open_screen(EndingScreen.new(), "ending")
+
+
+func start(continue_save: bool) -> void:
+	var gentle: bool = progress.gentle
+	progress = Progress.new()
+	progress.gentle = gentle
+	low_power_warned = false
+	pip_arriving = false
+	room_visited.clear()
+	var target_room: StringName = &"courtyard"
+	var spawn: Variant = &"default"
+	if continue_save:
+		var data := read_save()
+		if not data.is_empty():
+			progress.restore(data.get("progress", {}))
+			progress.gentle = gentle
+			var saved_room := StringName(str(data.get("room", "courtyard")))
+			if ROOMS.has(saved_room):
+				target_room = saved_room
+			var point = data.get("position", [])
+			if point is Array and point.size() == 2 and typeof(point[0]) in [TYPE_INT, TYPE_FLOAT] and typeof(point[1]) in [TYPE_INT, TYPE_FLOAT]:
+				spawn = Vector2(float(point[0]), float(point[1]))
+			var visited = data.get("visited", [])
+			if visited is Array:
+				for id in visited:
+					if str(id) in ROOM_NAMES and str(id) not in room_visited:
+						room_visited.append(str(id))
+	load_room(target_room, spawn)
+	resume()
+	play_music()
+	toast("Welcome back. Your discoveries are safe in the handheld." if continue_save else "Find Nia by the workshop. She knows what this garden has forgotten.")
+	hud.show_room_card(ROOM_NAMES[String(target_room)])
+
+
+func new_game() -> void:
+	clear_save()
+	start(false)
+
+
+func play_music() -> void:
+	if sound_enabled and Engine.has_singleton("SoundManager") and not test_mode:
+		Engine.get_singleton("SoundManager").play_music(AMBIENCE, 1.5)
+
+
+# --- Saving --------------------------------------------------------------------------------
+
+func read_save() -> Dictionary:
+	var file := FileAccess.open(SAVE, FileAccess.READ)
+	if file == null:
+		return {}
+	var data = JSON.parse_string(file.get_as_text())
+	if data is Dictionary and data.get("progress") is Dictionary:
+		return data
+	return {}
+
+
+func has_save() -> bool:
+	return not read_save().is_empty()
+
+
+func clear_save() -> void:
+	if not test_mode and FileAccess.file_exists(SAVE):
+		DirAccess.remove_absolute(SAVE)
+
+
+func save_game() -> void:
+	if test_mode or not is_instance_valid(player):
+		return
+	var file := FileAccess.open(SAVE_PENDING, FileAccess.WRITE)
+	if file == null:
+		return
+	file.store_string(JSON.stringify({"progress": progress.serialize(), "room": String(room_id), "position": [player.position.x, player.position.y], "visited": room_visited}))
+	file.flush()
+	var result := file.get_error()
+	file.close()
+	if result == OK:
+		DirAccess.rename_absolute(SAVE_PENDING, SAVE)
+
+
+func apply_audio() -> void:
+	Sfx.enabled = sound_enabled
+	for bus in volumes:
+		var index := AudioServer.get_bus_index(bus)
+		if index >= 0:
+			AudioServer.set_bus_volume_db(index, linear_to_db(maxf(0.001, volumes[bus])))
+			AudioServer.set_bus_mute(index, not sound_enabled and bus == "Master")
+
+
+func save_settings() -> void:
+	apply_audio()
+	if test_mode:
+		return
+	var settings := ConfigFile.new()
+	settings.set_value("audio", "enabled", sound_enabled)
+	for bus in volumes:
+		settings.set_value("audio", bus.to_lower(), volumes[bus])
+	settings.set_value("game", "gentle", progress.gentle)
+	settings.set_value("game", "reduced_motion", reduced_motion)
+	settings.set_value("display", "fullscreen", DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN)
+	settings.save(SETTINGS)
+
+
+func load_settings() -> void:
+	var settings := ConfigFile.new()
+	if test_mode or settings.load(SETTINGS) != OK:
+		apply_audio()
+		return
+	sound_enabled = bool(settings.get_value("audio", "enabled", true))
+	for bus in volumes:
+		var fallback: float = settings.get_value("audio", "volume", volumes[bus]) if bus == "Master" else volumes[bus]
+		volumes[bus] = clampf(float(settings.get_value("audio", bus.to_lower(), fallback)), 0, 1)
+	progress.gentle = bool(settings.get_value("game", "gentle", false))
+	reduced_motion = bool(settings.get_value("game", "reduced_motion", false))
+	apply_audio()

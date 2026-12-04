@@ -1,0 +1,142 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/room.gd" id="1_wjtmr"]
+[ext_resource type="Texture2D" path="res://assets/courtyard.png" id="2_8rm27"]
+[ext_resource type="Script" path="res://scripts/interactable.gd" id="3_wlyj1"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_8ksiu"]
+size = Vector2(1380, 180)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_4dsep"]
+size = Vector2(1380, 60)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_esqtb"]
+size = Vector2(140, 800)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_fp4sy"]
+size = Vector2(100, 800)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_2jj51"]
+size = Vector2(590, 105)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_tqftd"]
+size = Vector2(36, 24)
+
+[node name="Courtyard" type="Node2D" unique_id=1100366273]
+script = ExtResource("1_wjtmr")
+room_id = &"courtyard"
+display_name = "The Lantern Garden"
+
+[node name="Background" type="Sprite2D" parent="." unique_id=195618619]
+z_index = -20
+scale = Vector2(0.8070618, 0.8064516)
+texture = ExtResource("2_8rm27")
+centered = false
+
+[node name="Obstacles" type="Node2D" parent="." unique_id=733862972]
+
+[node name="TopEdge" type="StaticBody2D" parent="Obstacles" unique_id=123926996]
+position = Vector2(640, 40)
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/TopEdge" unique_id=1600879153]
+shape = SubResource("RectangleShape2D_8ksiu")
+
+[node name="BottomEdge" type="StaticBody2D" parent="Obstacles" unique_id=1650654885]
+position = Vector2(640, 810)
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/BottomEdge" unique_id=1695526121]
+shape = SubResource("RectangleShape2D_4dsep")
+
+[node name="LeftEdge" type="StaticBody2D" parent="Obstacles" unique_id=2081123065]
+position = Vector2(20, 400)
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/LeftEdge" unique_id=865698020]
+shape = SubResource("RectangleShape2D_esqtb")
+
+[node name="RightEdge" type="StaticBody2D" parent="Obstacles" unique_id=835553618]
+position = Vector2(1250, 400)
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/RightEdge" unique_id=707244866]
+shape = SubResource("RectangleShape2D_fp4sy")
+
+[node name="Workshop" type="StaticBody2D" parent="Obstacles" unique_id=134215675]
+position = Vector2(655, 142.5)
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/Workshop" unique_id=1368752979]
+shape = SubResource("RectangleShape2D_2jj51")
+
+[node name="TreeTrunk" type="StaticBody2D" parent="Obstacles" unique_id=1061994860]
+position = Vector2(975, 622)
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/TreeTrunk" unique_id=1463605188]
+shape = SubResource("RectangleShape2D_tqftd")
+
+[node name="Actors" type="Node2D" parent="." unique_id=1485195051]
+y_sort_enabled = true
+
+[node name="Nia" type="Node2D" parent="Actors" unique_id=668809224]
+position = Vector2(510, 337)
+script = ExtResource("3_wlyj1")
+id = &"nia"
+prompt = "Talk to Nia"
+kind = "npc"
+character = "nia"
+
+[node name="Workshop" type="Node2D" parent="Actors" unique_id=1950935969]
+position = Vector2(647, 203)
+script = ExtResource("3_wlyj1")
+id = &"workshop"
+prompt = "Enter the workshop"
+kind = "door"
+target_room = &"workshop"
+target_spawn = &"from_courtyard"
+
+[node name="Lamp" type="Node2D" parent="Actors" unique_id=901807254]
+position = Vector2(810, 455)
+script = ExtResource("3_wlyj1")
+id = &"lamp"
+prompt = "Inspect the garden lamp"
+prop_index = 1
+
+[node name="Pond" type="Node2D" parent="Actors" unique_id=1919119501]
+position = Vector2(1120, 450)
+script = ExtResource("3_wlyj1")
+id = &"pond"
+prompt = "Follow the Moonpond path"
+kind = "door"
+target_room = &"pond"
+target_spawn = &"from_courtyard"
+
+[node name="Tree" type="Node2D" parent="Actors" unique_id=1467993602]
+position = Vector2(975, 625)
+script = ExtResource("3_wlyj1")
+id = &"tree"
+prompt = "Look behind the flowering tree"
+kind = "secret"
+prop_index = 0
+
+[node name="GardenEcho" type="Node2D" parent="Actors" unique_id=1590566707]
+position = Vector2(330, 482)
+script = ExtResource("3_wlyj1")
+id = &"garden_echo"
+prompt = "Read the lantern’s inscription"
+kind = "echo"
+
+[node name="Battery" type="Node2D" parent="Actors" unique_id=610221932]
+position = Vector2(1015, 649)
+script = ExtResource("3_wlyj1")
+id = &"battery"
+prompt = "Take spare batteries"
+kind = "battery"
+prop_index = 5
+
+[node name="Spawns" type="Node2D" parent="." unique_id=1128416479]
+
+[node name="default" type="Marker2D" parent="Spawns" unique_id=1522242426]
+position = Vector2(480, 620)
+
+[node name="from_workshop" type="Marker2D" parent="Spawns" unique_id=478592113]
+position = Vector2(640, 300)
+
+[node name="from_pond" type="Marker2D" parent="Spawns" unique_id=414964141]
+position = Vector2(1070, 500)

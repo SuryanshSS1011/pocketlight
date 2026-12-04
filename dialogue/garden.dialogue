@@ -1,0 +1,91 @@
+# Pocketlight dialogue. Each cue is started by the game (see scripts/game.gd, interact()).
+# Lines are "Character: text". Edit freely; the Dialogue editor previews cues.
+
+~ nia_intro
+Nia: Milo? You made it. The last time I saw you, you ran back to the car before Pip could give you his letter.
+Nia: The garden keeps pieces of that summer. The lights went out, and now I can’t find them. Meet me in the workshop.
+Nia: Match the copper switches to their sockets. Once they connect, I can fit a lens and speaker to your handheld.
+=> END
+
+~ nia_hints
+Nia: Your lens can reveal things the garden has forgotten. Try it near the lantern or behind the flowering tree.
+Nia: I left a recording at the archive’s music pedestal. Your speaker can play it back. Watch the note lights if you can’t hear it.
+Nia: Bring the memories to the save beacon. I will keep fresh batteries here if you need them.
+=> END
+
+~ nia_repaired
+Nia: There it is. You fixed the circuit, Milo. The courtyard lamp has its light back.
+Nia: I have fitted your handheld with a lantern lens and a speaker. Open it to see your tools and map.
+Nia: Pip is waiting beside Moonpond. You can also find old echoes around the garden. Try the lens near the lantern, and listen for a recording by the pond.
+=> END
+
+~ nia_circuit_done
+Nia: That circuit is running beautifully. Take a moment to enjoy what you fixed.
+=> END
+
+~ lamp_dark
+Milo: The garden lamp is waiting for power. Nia’s workshop has the circuit that controls it.
+=> END
+
+~ lamp_lit
+Milo: The lamp’s glow reaches all the way to the workshop window. Someone wanted this path to feel like home.
+=> END
+
+~ photograph
+Milo: There is a photograph beneath the dust: a younger Milo, Nia, and Pip beneath a sky full of falling stars.
+Milo: I thought I had forgotten this place. Maybe I only needed someone to help me remember.
+=> END
+
+~ pip_meet
+Pip: I deliver letters. I do not usually deliver myself into a pond.
+Pip: This bridge needs two of us. I will stand on the pressure plate; you look for the lever’s hidden connection with your lens.
+=> END
+
+~ pip_bridge
+Pip: You found the connection! Hold the lever while I keep this plate down.
+Pip: There. The bridge is latched. My postcard blew across the pond; would you help me bring it home?
+=> END
+
+~ pip_waiting
+Pip: A good shortcut is better with company. Find my postcard on the far shore.
+=> END
+
+~ postcard
+Milo: Pip’s postcard shows a meteor shower above the garden. On the back, he wrote: ‘Same place, next summer?’
+Milo: Pip has been carrying an invitation all this time. I should bring it back to him.
+=> END
+
+~ pip_delivered
+Pip: My invitation! I was afraid the garden had swallowed it.
+Pip: That summer was not special because of the stars. It was special because you both came.
+Pip: Nia’s music is still waiting in the archive. I will meet you there when you are ready.
+=> END
+
+~ pip_together
+Pip: We have the invitation. We have each other. Let us bring the garden’s song home too.
+=> END
+
+~ melody_known
+Nia: That crooked little melody was the first machine I ever made. You brought its voice back.
+=> END
+
+~ melody_solved
+Nia: That is it. The first little tune I ever made. I thought its crooked middle note was a mistake.
+Nia: Pip laughed every time it played. That was when I realized a machine could hold a memory.
+Nia: The song is safe in your handheld now. Bring it, the postcard, and Milo’s photograph to the beacon.
+=> END
+
+~ garden_echo
+Milo: Nia: ‘I made this lantern so you could find us when the road brought you back.’
+Milo: Echo saved: Nia’s first light. You can revisit it in your handheld.
+=> END
+
+~ pond_echo
+Milo: Pip: ‘If you miss next summer, I’ll keep the letter. There’s always a summer after that.’
+Milo: Echo saved: A promise at Moonpond. You can revisit it in your handheld.
+=> END
+
+~ archive_echo
+Milo: Milo: ‘I left a page for the next trip. I think I was afraid there wouldn’t be one.’
+Milo: Echo saved: The blank page. You can revisit it in your handheld.
+=> END

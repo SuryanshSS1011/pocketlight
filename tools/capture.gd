@@ -1,0 +1,69 @@
+extends Node
+## Dev tool: renders key screens to PNG for visual review.
+## xvfb-run godot --path . res://tools/capture.tscn -- --out=/tmp/shots
+
+var out := "user://shots"
+
+
+func _ready() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--out="):
+			out = arg.substr(6)
+	DirAccess.make_dir_recursive_absolute(out)
+	_run.call_deferred()
+
+
+func _shot(name: String) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().create_timer(0.6).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out.path_join(name + ".png"))
+	print("saved ", name)
+
+
+func _run() -> void:
+	var game: Game = load("res://scenes/main.tscn").instantiate()
+	game.test_mode = true
+	add_child(game)
+	await _shot("01_title")
+	game.start(false)
+	await get_tree().create_timer(1.5).timeout
+	await _shot("02_courtyard")
+	game.nearest = &"nia"
+	game.interact()
+	await get_tree().create_timer(1.0).timeout
+	await _shot("03_dialogue")
+	game.end_dialogue()
+	game.show_device()
+	await _shot("04_handheld")
+	game.show_device("map")
+	await _shot("05_map")
+	game.resume()
+	game.show_controls(false)
+	await _shot("06_settings")
+	game.resume()
+	await game.transition(&"workshop", &"from_courtyard")
+	game.nearest = &"circuit"
+	game.interact()
+	await _shot("07_circuit")
+	game.resume()
+	game.progress.repaired = true
+	game.progress.lens = true
+	game.progress.speaker = true
+	game.progress.pip_joined = true
+	game.progress.bridge = true
+	await game.transition(&"pond", &"from_courtyard")
+	game.lens_on = true
+	await _shot("08_pond")
+	await game.transition(&"archive", &"from_pond")
+	game.speaker_on = true
+	game.nearest = &"melody"
+	game.interact()
+	await _shot("09_melody")
+	game.show_ending()
+	await _shot("10_ending")
+	game.show_title()
+	game.show_cast()
+	await _shot("11_cast")
+	get_tree().quit()
