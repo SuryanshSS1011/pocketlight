@@ -11,7 +11,7 @@ func build() -> void:
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var lamp := UIArt.battery(root, Vector2(362, 128), func(): return 0.0, Color("e9a94b"), Color("4a3f5c"))
 	lamp.scale = Vector2.ONE * 1.6
-	var body := UI.wrapped("Milo’s handheld ran out of power, and the garden slipped back into the dark.\nTools drain the battery, and so does a dunk in the pond. Switch tools off when you don’t need them, and pick up spare batteries.", Rect2(60, 190, 660, 150), root, "BodyLabel", 21)
+	var body := UI.wrapped("The handheld ran out of power and the garden slipped into the dark.\nDarkness, wisps, tools and the pond all drain the light. Rest in lamplight, jump the wisps, and grab spare batteries.", Rect2(50, 184, 680, 150), root, "BodyLabel", 20)
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var found := "Stars found so far: %d of %d   •   Memories: %d of 3" % [game.progress.stars.size(), game.progress.STAR_IDS.size(), game.progress.memories.size()]
 	UI.label(found, Rect2(30, 350, 720, 32), root, "MutedLabel", 19).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -833,6 +833,11 @@ func show_ending() -> void:
 	if not test_mode and sound_enabled:
 		Music.play(&"ending", 2.0)
 	save_game()
+	open_screen(FinaleScreen.new(), "ending")
+
+
+## After the finale (or its Skip): the closing card with the run's summary.
+func show_ending_card() -> void:
 	open_screen(EndingScreen.new(), "ending")
 
 
@@ -868,6 +873,12 @@ func start(continue_save: bool) -> void:
 	play_music()
 	toast("Welcome back. Your discoveries are safe in the handheld." if continue_save else "Find Nia by the workshop. She knows what this garden has forgotten.")
 	hud.show_room_card(ROOM_NAMES[String(target_room)])
+	if not continue_save and not test_mode:
+		show_guide()
+
+
+func show_guide() -> void:
+	open_screen(GuideScreen.new(), "guide")
 
 
 func new_game() -> void:

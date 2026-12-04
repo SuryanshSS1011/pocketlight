@@ -184,8 +184,23 @@ func _run() -> void:
 	game.nearest = &"melody"
 	game.interact()
 	await _shot("09_melody")
+	for id in ["postcard", "song", "photograph"]:
+		game.progress.collect(id)
+	for id in ["garden_echo", "pond_echo"]:
+		game.progress.echoes.append(id)
+	for id in game.progress.STAR_IDS.slice(0, 6):
+		game.progress.record_star(id)
 	game.show_ending()
+	await get_tree().create_timer(2.0).timeout
+	await _shot("10a_finale_meteors")
+	await get_tree().create_timer(9.0).timeout
+	await _shot("10b_finale_note")
+	game.show_ending_card()
 	await _shot("10_ending")
+	game.show_guide()
+	await _shot("12_guide")
+	game._battery_ran_out()
+	await _shot("13_game_over")
 	game.show_title()
 	game.show_cast()
 	await _shot("11_cast")

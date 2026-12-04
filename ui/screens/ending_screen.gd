@@ -11,7 +11,7 @@ func build() -> void:
 	for i in 3:
 		var face := UI.image(Art.portrait(["milo", "pip", "nia"][i], 3), Rect2(92 + i * 260, 103, 220, 210), root)
 		Juice.pop_in(face, 0.3 + 0.2 * i)
-	UI.wrapped("The beacon clicks. Pip slips the invitation into Milo’s pocket, and Nia leaves the lantern on.\n\nOutside the car window, the first stars appear. Milo turns over the postcard and writes, “I’ll be there.”", Rect2(58, 330, 804, 160), root, "BodyLabel", 21)
+	UI.wrapped("The beacon clicks. Pip tucks the invitation into Milo’s pocket, and Nia leaves the lantern on.\n\nThis time Milo says a proper goodbye, with a promise in his sketchbook: “Same place, next summer.”", Rect2(58, 330, 804, 160), root, "BodyLabel", 21)
 	var found: int = game.progress.echoes.size()
 	var summary := "Garden restored   •   %d of 3 echoes   •   %d of %d lantern stars" % [found, game.progress.stars.size(), game.progress.STAR_IDS.size()]
 	if found < 3:

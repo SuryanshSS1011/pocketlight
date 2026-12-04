@@ -330,6 +330,31 @@ func test_win_state_reached_by_finishing_the_story() -> void:
 	assert_true(game.progress.finished)
 
 
+func test_finale_constellation_grows_with_discoveries() -> void:
+	game.start(false)
+	for id in ["postcard", "song", "photograph"]:
+		game.progress.collect(id)
+	game.progress.record_star("pond_dock")
+	game.progress.record_star("archive_high")
+	game.show_ending()
+	assert_true(game.screen is FinaleScreen, "The beacon opens the finale")
+	assert_eq(game.screen.found_count(), 5, "3 memories and 2 stars light 5 points")
+	game.screen.on_back()
+	assert_true(game.screen is EndingScreen, "Skipping goes to the ending card")
+	assert_eq(game.mode, "ending")
+
+
+func test_finale_plays_through_to_the_card() -> void:
+	game.start(false)
+	game.show_ending()
+	await wait_seconds(11.5)
+	var finale: FinaleScreen = game.screen
+	assert_true(finale._note.text.contains("Same place, next summer."), "Milo writes the line")
+	assert_true(finale._continue.visible)
+	finale._continue.pressed.emit()
+	assert_true(game.screen is EndingScreen)
+
+
 func test_darkness_drains_and_lamps_recharge() -> void:
 	game.start(false)
 	game.progress.pip_joined = true
