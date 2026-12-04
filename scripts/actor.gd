@@ -24,6 +24,8 @@ var squash := Vector2.ONE
 var _jump_queued_for := 0.0
 ## Where the current jump started, so a bad landing (in water) can return Milo there.
 var takeoff := Vector2.ZERO
+## Seconds of safety after a shadow wisp hit (Milo blinks).
+var hurt_for := 0.0
 
 var _squash_tween: Tween
 
@@ -70,6 +72,9 @@ func _physics_process(delta: float) -> void:
 		return
 	phase += delta
 	_update_jump(delta)
+	if hurt_for > 0.0:
+		hurt_for = maxf(hurt_for - delta, 0.0)
+		sprite.modulate.a = 0.45 if fmod(hurt_for, 0.2) < 0.1 and hurt_for > 0.0 else 1.0
 	var axis := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
 	if touch_axis.length_squared() > axis.length_squared():
 		axis = touch_axis
@@ -136,6 +141,16 @@ func _update_facing(actual: Vector2) -> void:
 		var frame := sprite.frame
 		sprite.animation = str(direction)
 		sprite.frame = frame
+
+
+## Shoved away from a shadow wisp, with a moment of safety.
+func knock_back(away: Vector2) -> void:
+	var dir := away.normalized() if away.length() > 1.0 else Vector2.DOWN
+	velocity = dir * 420.0
+	route.clear()
+	game.pending = &""
+	hurt_for = 1.2
+	_set_squash(Vector2(1.2, 0.82), 0.3)
 
 
 func is_airborne() -> bool:

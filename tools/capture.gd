@@ -12,7 +12,9 @@ func _ready() -> void:
 		if arg.begins_with("--out="):
 			out = arg.substr(6)
 	DirAccess.make_dir_recursive_absolute(out)
-	if "--stars" in OS.get_cmdline_user_args():
+	if "--wisps" in OS.get_cmdline_user_args():
+		_wisps_clip.call_deferred()
+	elif "--stars" in OS.get_cmdline_user_args():
 		_stars_clip.call_deferred()
 	elif "--jump" in OS.get_cmdline_user_args():
 		_jump_clip.call_deferred()
@@ -20,6 +22,41 @@ func _ready() -> void:
 		_clip.call_deferred()
 	else:
 		_run.call_deferred()
+
+
+## Moonpond at night: Milo hops a shadow wisp, gets caught by the next pass, then
+## recharges in lamplight (pass -- --wisps).
+func _wisps_clip() -> void:
+	var game: Game = load("res://scenes/main.tscn").instantiate()
+	game.test_mode = true
+	add_child(game)
+	game.start(false)
+	game.progress.repaired = true
+	game.progress.lens = true
+	game.progress.speaker = true
+	game.progress.pip_joined = true
+	game.progress.battery = 72
+	game._wisp_hint_shown = false
+	await game.transition(&"pond", Vector2(180, 690))
+	var wisp: ShadowWisp = game.room.find_child("WispPath", true, false)
+	wisp.position = wisp.origin + Vector2(40, 0)
+	wisp.speed = 0.0
+	await get_tree().create_timer(0.4).timeout
+	game.player.touch_axis = Vector2(1, 0)
+	await get_tree().create_timer(0.55).timeout
+	game.player.jump()
+	await get_tree().create_timer(0.9).timeout
+	game.player.touch_axis = Vector2(-1, 0)
+	await get_tree().create_timer(1.1).timeout
+	game.player.touch_axis = Vector2.ZERO
+	await get_tree().create_timer(1.0).timeout
+	game.toggle_lens()
+	wisp.speed = 45.0
+	game.player.touch_axis = Vector2(0.2, -1)
+	await get_tree().create_timer(1.2).timeout
+	game.player.touch_axis = Vector2.ZERO
+	await get_tree().create_timer(1.0).timeout
+	get_tree().quit()
 
 
 ## Milo grabs a lantern star, hops the bench for another, then thumps one out of the tree.

@@ -21,6 +21,8 @@ const GRID := Vector2i(64, 40)
 
 @export var room_id: StringName
 @export var display_name := ""
+## Battery percent lost per second outside lamplight. 0 for safe rooms.
+@export var darkness := 0.0
 
 @onready var actors: Node2D = $Actors
 @onready var spawns: Node2D = $Spawns
@@ -47,6 +49,29 @@ func _ready() -> void:
 	for body in $Obstacles.get_children():
 		if body is StaticBody2D and body.get_meta("low", false):
 			body.collision_layer = LOW_LAYER
+
+
+func lamps() -> Array[LampLight]:
+	var found: Array[LampLight] = []
+	for child in actors.get_children():
+		if child is LampLight:
+			found.append(child)
+	return found
+
+
+func wisps() -> Array[ShadowWisp]:
+	var found: Array[ShadowWisp] = []
+	for child in actors.get_children():
+		if child is ShadowWisp:
+			found.append(child)
+	return found
+
+
+func in_lamplight(point: Vector2) -> bool:
+	for lamp in lamps():
+		if lamp.covers(point):
+			return true
+	return false
 
 
 func stars() -> Array[LanternStar]:
@@ -85,6 +110,8 @@ func apply_flags(state: Object) -> void:
 			var on := bool(state.get(node.get_meta("requires_flag")))
 			node.visible = on
 			node.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+		if node is ShadowWisp and node.gone_when_flag != "" and bool(state.get(node.gone_when_flag)):
+			node.visible = false
 		if node.has_meta("open_when_flag") and node is StaticBody2D:
 			var open := _is_open(node, state)
 			for shape in node.get_children():

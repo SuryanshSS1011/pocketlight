@@ -328,3 +328,81 @@ func test_win_state_reached_by_finishing_the_story() -> void:
 	game.show_ending()
 	assert_eq(game.mode, "ending")
 	assert_true(game.progress.finished)
+
+
+func test_darkness_drains_and_lamps_recharge() -> void:
+	game.start(false)
+	game.progress.pip_joined = true
+	await game.transition(&"pond", Vector2(300, 470))
+	for wisp in game.room.wisps():
+		wisp.visible = false
+	game.progress.battery = 50.0
+	game._process(2.0)
+	assert_eq(game.light_state, "dark")
+	assert_lt(game.progress.battery, 50.0, "Moonpond's darkness drains the light")
+	var lamp: LampLight = game.room.lamps()[0]
+	game.player.position = lamp.position + Vector2(0, 20)
+	var before: float = game.progress.battery
+	game._process(1.0)
+	assert_eq(game.light_state, "lamp")
+	assert_gt(game.progress.battery, before + 5.0, "Lamplight recharges the handheld")
+
+
+func test_courtyard_is_safe() -> void:
+	game.start(false)
+	game.progress.battery = 50.0
+	game._process(3.0)
+	assert_eq(game.progress.battery, 50.0, "The garden itself never drains light")
+
+
+func _wisp_room() -> ShadowWisp:
+	game.start(false)
+	game.progress.pip_joined = true
+	await game.transition(&"pond", Vector2(300, 470))
+	var wisp: ShadowWisp = game.room.find_child("WispPath", true, false)
+	wisp.speed = 0.0
+	return wisp
+
+
+func test_wisp_touch_drains_and_knocks_back() -> void:
+	var wisp := await _wisp_room()
+	game.player.position = wisp.position + Vector2(10, 0)
+	var before: float = game.progress.battery
+	game._process(0.016)
+	assert_lt(game.progress.battery, before - 10.0, "A wisp drinks a chunk of light")
+	assert_gt(game.player.hurt_for, 0.0, "Milo gets a moment of safety")
+	await wait_physics_frames(10)
+	assert_gt(game.player.position.distance_to(wisp.position), 30.0, "Milo is pushed away")
+
+
+func test_jumping_over_a_wisp_is_safe() -> void:
+	var wisp := await _wisp_room()
+	game.player.position = wisp.position + Vector2(10, 0)
+	game.player.height = 50.0
+	game.player.vertical_speed = 10.0
+	var before: float = game.progress.battery
+	game._process(0.016)
+	assert_gt(game.progress.battery, before - 1.0, "No drain while sailing over a wisp")
+
+
+func test_lens_holds_wisps_back() -> void:
+	var wisp := await _wisp_room()
+	game.progress.repaired = true
+	game.progress.lens = true
+	game.lens_on = true
+	game.player.position = wisp.position + Vector2(120, 0)
+	for i in 30:
+		game._process(0.05)
+	assert_gt(wisp.cowed, 0.6, "The lens's light makes the wisp shrink back")
+	game.player.position = wisp.position + Vector2(10, 0)
+	var before: float = game.progress.battery
+	game._process(0.016)
+	assert_gt(game.progress.battery, before - 2.0, "A cowed wisp can't drain")
+
+
+func test_wisps_fade_once_the_room_is_restored() -> void:
+	game.start(false)
+	game.progress.tuned = true
+	await game.transition(&"archive", &"from_pond")
+	for wisp in game.room.wisps():
+		assert_false(wisp.visible, "Archive wisps are gone after the song is restored")

@@ -95,7 +95,9 @@ func refresh() -> void:
 	battery_label.add_theme_color_override("font_color", Color("ef9e7f") if progress.battery <= 25 else UI.GOLD)
 	var lens: bool = game.lens_on
 	var speaker: bool = game.speaker_on
-	tool_status.text = "Lens + speaker active" if lens and speaker else ("Lens active" if lens else ("Speaker active" if speaker else "Power steady"))
+	var tools := "Lens + speaker on" if lens and speaker else ("Lens on" if lens else ("Speaker on" if speaker else ""))
+	var light: String = {"lamp": "In lamplight: recharging", "dark": "Darkness drains the light"}.get(game.light_state, "Power steady")
+	tool_status.text = light if tools.is_empty() else "%s  ·  %s" % [tools, light.get_slice(":", 0)]
 	objective.text = game.current_objective()
 	var show_prompt: bool = game.mode == "play" and not String(game.nearest).is_empty() and game.entities.has(String(game.nearest))
 	if show_prompt and not prompt.visible:

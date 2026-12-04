@@ -5,6 +5,8 @@
 [ext_resource type="Texture2D" path="res://assets/bridge.png" id="3_sdwbe"]
 [ext_resource type="Script" path="res://scripts/interactable.gd" id="4_qgf2a"]
 [ext_resource type="Script" path="res://scripts/lantern_star.gd" id="9_star"]
+[ext_resource type="Script" path="res://scripts/lamp_light.gd" id="10_lamp"]
+[ext_resource type="Script" path="res://scripts/shadow_wisp.gd" id="11_wisp"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_cs3xw"]
 size = Vector2(1380, 180)
@@ -30,6 +32,7 @@ size = Vector2(290, 70)
 [node name="Pond" type="Node2D" unique_id=924811159]
 script = ExtResource("1_oqa46")
 room_id = &"pond"
+darkness = 0.3
 display_name = "Moonpond"
 
 [node name="Background" type="Sprite2D" parent="." unique_id=1836158160]
@@ -168,6 +171,48 @@ script = ExtResource("9_star")
 id = &"pond_lily"
 float_height = 56.0
 needs_lens = true
+
+[node name="LampWest" type="Node2D" parent="Actors"]
+z_index = -5
+position = Vector2(150, 178)
+script = ExtResource("10_lamp")
+radius = 125.0
+recharge = 8.0
+
+[node name="LampEast" type="Node2D" parent="Actors"]
+z_index = -5
+position = Vector2(1205, 215)
+script = ExtResource("10_lamp")
+radius = 130.0
+recharge = 8.0
+
+[node name="PipLantern" type="Node2D" parent="Actors"]
+z_index = -5
+position = Vector2(442, 522)
+script = ExtResource("10_lamp")
+radius = 80.0
+recharge = 5.0
+
+[node name="WispPath" type="Node2D" parent="Actors"]
+position = Vector2(350, 690)
+script = ExtResource("11_wisp")
+patrol = PackedVector2Array(-110, 0, 110, 0)
+speed = 45.0
+gone_when_flag = "delivered"
+
+[node name="WispPostcard" type="Node2D" parent="Actors"]
+position = Vector2(960, 560)
+script = ExtResource("11_wisp")
+patrol = PackedVector2Array(-90, -40, 90, -40, 90, 60, -90, 60)
+speed = 60.0
+gone_when_flag = "delivered"
+
+[node name="WispDoor" type="Node2D" parent="Actors"]
+position = Vector2(1000, 380)
+script = ExtResource("11_wisp")
+patrol = PackedVector2Array(-110, 0, 110, 0)
+speed = 75.0
+gone_when_flag = "delivered"
 
 [node name="Spawns" type="Node2D" parent="." unique_id=1735962970]
 

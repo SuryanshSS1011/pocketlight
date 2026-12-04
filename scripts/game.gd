@@ -62,6 +62,9 @@ var screen_layer: CanvasLayer
 var fader: Fader
 var camera_rig: CameraRig
 var lens_overlay: LensOverlay
+var gloom_overlay: GloomOverlay
+## "lamp", "dark" or "safe": where Milo is standing, shown in the HUD.
+var light_state := "safe"
 var song_player: AudioStreamPlayer
 var touch_index := -1
 var test_mode := false
@@ -91,6 +94,9 @@ func _ready() -> void:
 	lens_overlay = LensOverlay.new()
 	lens_overlay.game = self
 	add_child(lens_overlay)
+	gloom_overlay = GloomOverlay.new()
+	gloom_overlay.game = self
+	add_child(gloom_overlay)
 	load_settings()
 	load_room(&"courtyard", &"default")
 	show_title()
@@ -189,8 +195,9 @@ func _process(delta: float) -> void:
 	time += delta
 	if mode != "play":
 		return
-	if progress.drain(delta, lens_on, speaker_on):
+	if progress.drain(delta, lens_on, speaker_on) or _update_light(delta):
 		_battery_ran_out()
+		return
 	if progress.battery > 25:
 		low_power_warned = false
 	elif not low_power_warned:
@@ -237,6 +244,43 @@ func _battery_ran_out() -> void:
 	if not test_mode and sound_enabled:
 		Music.stop(1.5)
 	open_screen(GameOverScreen.new(), "game_over")
+
+
+## Darkness, lamps and shadow wisps. Returns true if the light just ran out.
+func _update_light(delta: float) -> bool:
+	if not is_instance_valid(room) or not is_instance_valid(player):
+		return false
+	var soft := 0.5 if progress.gentle else 1.0
+	if room.in_lamplight(player.position):
+		light_state = "lamp"
+		var lamp: LampLight = room.lamps().filter(func(l): return l.covers(player.position))[0]
+		progress.battery = minf(100.0, progress.battery + lamp.recharge * delta)
+	elif room.darkness > 0.0:
+		light_state = "dark"
+		progress.battery = maxf(0.0, progress.battery - room.darkness * soft * delta)
+	else:
+		light_state = "safe"
+	for wisp in room.wisps():
+		if not wisp.visible:
+			continue
+		if wisp.gone_when_flag != "" and bool(progress.get(wisp.gone_when_flag)) and wisp.is_active():
+			wisp.dissolve()
+			Sfx.play(&"echo_found", 0.8)
+			continue
+		wisp.step(delta, player.position, lens_on)
+		if player.hurt_for <= 0.0 and wisp.touches(player.position, player.height):
+			progress.battery = maxf(0.0, progress.battery - ShadowWisp.DRAIN * (0.6 if progress.gentle else 1.0))
+			player.knock_back(player.position - wisp.position)
+			Sfx.play(&"gloom")
+			if camera_rig:
+				camera_rig.shake(6.0)
+			if not _wisp_hint_shown:
+				_wisp_hint_shown = true
+				toast("A shadow wisp drank some light! Jump over them, or shine the lens to hold them back.")
+	return progress.battery <= 0.0
+
+
+var _wisp_hint_shown := false
 
 
 ## Snapshot taken whenever Milo enters a room; "Try again" returns here.
