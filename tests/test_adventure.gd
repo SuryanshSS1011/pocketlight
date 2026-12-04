@@ -19,8 +19,20 @@ func _finish_dialogue() -> void:
 	assert_eq(game.mode, "play")
 
 
-func test_full_playthrough() -> void:
+const CIRCUIT_MOVES := {0: 1, 1: 1, 5: 2, 6: 2, 10: 1, 11: 1}
+
+
+func _solve_circuit(puzzle: CircuitPuzzle) -> void:
+	for index in CIRCUIT_MOVES:
+		for i in CIRCUIT_MOVES[index]:
+			puzzle.rotate_tile(index)
+
+
+func test_level_one_lights_the_lamp() -> void:
 	game.start(false)
+	assert_eq(game.progress.level, 0, "A new game starts at level 1")
+	assert_eq(game.room_id, &"courtyard")
+	assert_eq(game.progress.battery, 75.0, "Level 1 starts with its own charge")
 	assert_true(game.entities.has("nia") and game.entities.has("workshop"), "Courtyard has Nia and the workshop door")
 	assert_eq(game.player.sprite.sprite_frames.get_animation_names().size(), 4, "Milo has four facing directions")
 	for direction in ["0", "1", "2", "3"]:
@@ -47,29 +59,41 @@ func test_full_playthrough() -> void:
 	assert_true(game.screen.text_label.text.begins_with("Milo? You made it"), "Dialogue comes from the .dialogue file")
 	await _finish_dialogue()
 
+	game.nearest = &"pond"
+	game.interact()
+	assert_eq(game.room_id, &"courtyard", "Moonpond belongs to the next level")
+
 	await game.transition(&"workshop", &"from_courtyard")
 	assert_true(game.entities.has("circuit") and game.entities.has("photograph"))
 	game.nearest = &"circuit"
 	game.interact()
 	assert_eq(game.mode, "circuit")
-	var puzzle: CircuitPuzzle = game.screen
-	puzzle.rotate_dial(0)
-	puzzle.rotate_dial(1)
-	puzzle.rotate_dial(1)
-	puzzle.rotate_dial(2)
+	await _solve_circuit(game.screen)
 	assert_true(game.progress.repaired and game.progress.lens and game.progress.speaker, "Repair installs the tools")
 	await _finish_dialogue()
+	assert_eq(game.mode, "play", "The level isn't won until the photograph is found")
 
-	await game.transition(&"courtyard", Vector2(330, 482))
-	assert_false(game.echo_visible("garden_echo"), "Echo hidden with the lens off")
+	game._refresh_entities()
+	assert_false(game.entities.photograph.visible, "The photograph hides under the dust")
 	game.toggle_lens()
-	assert_true(game.echo_visible("garden_echo"), "Lens reveals the echo")
-	game.nearest = &"garden_echo"
+	game._refresh_entities()
+	assert_true(game.entities.photograph.visible, "The lens picks it out")
+	game.nearest = &"photograph"
 	game.interact()
-	assert_has(game.progress.echoes, "garden_echo")
-	await _finish_dialogue()
+	assert_has(game.progress.memories, "photograph")
+	await wait_physics_frames(1)
+	game.end_dialogue()
+	assert_eq(game.mode, "level_complete", "Finding the photograph wins the level")
+	assert_true(game.screen is LevelCompleteScreen)
+	assert_true(game.campaign.is_completed(0))
+	assert_true(game.campaign.is_unlocked(1), "Level 2 unlocks")
 
-	await game.transition(&"pond", Vector2(360, 530))
+
+func test_level_two_crossing() -> void:
+	game.start_level(1)
+	assert_eq(game.room_id, &"pond")
+	assert_true(game.progress.repaired and game.progress.lens, "Level 2 starts with the tools")
+	assert_has(game.progress.memories, "photograph")
 	game.nearest = &"pip"
 	game.interact()
 	await _finish_dialogue()
@@ -82,20 +106,30 @@ func test_full_playthrough() -> void:
 	await _finish_dialogue()
 	var path: PackedVector2Array = game.nav.get_point_path(Vector2i(20, 21), Vector2i(48, 21))
 	assert_false(path.is_empty(), "The crossing is navigable")
+	for wisp in game.room.wisps():
+		wisp.visible = false
 	game.player.position = Vector2(400, 430)
 	game.player.route = path
 	await wait_physics_frames(240)
 	assert_gt(game.player.position.x, 840.0, "Milo walks across the bridge")
-
+	game.nearest = &"archive"
+	game.interact()
+	assert_eq(game.room_id, &"pond", "The archive belongs to the next level")
 	game.nearest = &"postcard"
 	game.interact()
 	await _finish_dialogue()
 	game.nearest = &"pip"
 	game.interact()
 	assert_true(game.progress.delivered)
-	await _finish_dialogue()
+	await wait_physics_frames(1)
+	game.end_dialogue()
+	assert_eq(game.mode, "level_complete", "Returning the invitation wins the level")
+	assert_true(game.campaign.is_unlocked(2))
 
-	await game.transition(&"archive", &"from_pond")
+
+func test_level_three_song_and_beacon() -> void:
+	game.start_level(2)
+	assert_eq(game.room_id, &"archive")
 	game.lens_on = true
 	assert_false(game.echo_visible("archive_echo"), "Archive echo needs both tools")
 	game.speaker_on = true
@@ -108,18 +142,56 @@ func test_full_playthrough() -> void:
 	assert_true(melody.previewing and melody.keys[0].text.begins_with("♪"), "Recording marks notes visually")
 	melody.press(0)
 	assert_true(game.progress.notes.is_empty(), "Input during the recording is ignored")
-	await wait_seconds(2.1)
+	await wait_seconds(2.0)
 	assert_false(melody.previewing)
-	melody.press(0)
-	melody.press(2)
-	melody.press(1)
-	assert_true(game.progress.tuned and "song" in game.progress.memories)
+	var before: float = game.progress.battery
+	melody.press((game.progress.SONG[0] + 1) % 3)
+	assert_lt(game.progress.battery, before, "A wrong note costs a little charge")
+	for length in game.progress.ROUNDS:
+		for i in length:
+			melody.press(game.progress.SONG[i])
+	assert_true(game.progress.tuned and "song" in game.progress.memories, "Three rounds restore the song")
 	await _finish_dialogue()
-
-	game.progress.collect("photograph")
+	assert_eq(game.progress.memories.size(), 3)
 	game.nearest = &"beacon"
 	game.interact()
 	assert_eq(game.mode, "ending")
+	assert_true(game.campaign.is_completed(2), "The finale completes the last level")
+
+
+func test_level_select_lists_unlocked_levels() -> void:
+	game.show_levels()
+	assert_eq(game.mode, "levels")
+	game.campaign.finish(0, [], [], 60.0)
+	game.show_levels()
+	game.start_level(1)
+	assert_eq(game.mode, "play")
+	assert_eq(game.progress.level, 1)
+
+
+func test_continue_goes_to_next_unfinished_level() -> void:
+	game.campaign.finish(0, [], [], 60.0)
+	game.start(true)
+	assert_eq(game.progress.level, 1, "Continue picks up at the first unfinished level")
+	assert_eq(game.room_id, &"pond")
+
+
+func test_restart_level_resets_its_state() -> void:
+	game.start_level(1)
+	game.progress.pip_joined = true
+	game.progress.battery = 10.0
+	game.restart_level()
+	assert_false(game.progress.pip_joined)
+	assert_eq(game.progress.battery, 80.0)
+	assert_eq(game.level_time, 0.0)
+
+
+func test_replay_resets_only_that_levels_stars() -> void:
+	game.campaign.finish(0, ["courtyard_bench"], [], 60.0)
+	game.campaign.finish(1, ["pond_dock"], [], 60.0)
+	game.start_level(0)
+	assert_false("courtyard_bench" in game.progress.stars, "This level's stars can be caught again")
+	assert_has(game.progress.stars, "pond_dock", "Other levels' stars stay found")
 
 
 func test_handheld_pauses_play() -> void:
@@ -140,15 +212,22 @@ func test_handheld_pauses_play() -> void:
 
 func test_doors_send_milo_to_the_right_side() -> void:
 	game.start(false)
-	game.progress.repaired = true
-	game.progress.pip_joined = true
-	game.progress.bridge = true
-	await game.transition(&"archive", &"from_pond")
-	game.nearest = &"pond"
+	await game.transition(&"workshop", &"from_courtyard")
+	game.nearest = &"courtyard"
 	game.interact()
 	await wait_physics_frames(2)
-	assert_eq(game.room_id, &"pond")
-	assert_gt(game.player.position.x, 900.0, "Leaving the archive lands on the far bank")
+	assert_eq(game.room_id, &"courtyard")
+	assert_lt(game.player.position.y, 360.0, "Leaving the workshop lands by its door")
+
+
+func test_hud_shows_level_stars_and_memories() -> void:
+	game.start_level(1)
+	assert_eq(game.hud.level_badge.text, "LEVEL 2")
+	assert_eq(game.hud.star_label.text, "0/3")
+	game.progress.record_star("pond_dock")
+	game.hud.refresh()
+	assert_eq(game.hud.star_label.text, "1/3")
+	assert_true(game.hud.lens_pill.visible, "Tools show once Milo has them")
 
 
 func test_menus_open() -> void:
@@ -314,9 +393,9 @@ func test_flat_battery_is_a_loss_and_retry_restores() -> void:
 func test_splash_costs_battery() -> void:
 	game.start(false)
 	await game.transition(&"pond", Vector2(480, 560))
-	var before: float = game.progress.battery
+	game.progress.battery = 60.0
 	await _hop_toward(Vector2(1, 0), 40)
-	assert_lt(game.progress.battery, before - 10.0, "A dunk drains the handheld")
+	assert_lt(game.progress.battery, 54.0, "A dunk drains the handheld (minus a little lamplight)")
 
 
 func test_win_state_reached_by_finishing_the_story() -> void:
@@ -373,11 +452,26 @@ func test_darkness_drains_and_lamps_recharge() -> void:
 	assert_gt(game.progress.battery, before + 5.0, "Lamplight recharges the handheld")
 
 
-func test_courtyard_is_safe() -> void:
+func test_courtyard_is_dark_until_the_lamp_is_fixed() -> void:
 	game.start(false)
+	for wisp in game.room.wisps():
+		wisp.visible = false
 	game.progress.battery = 50.0
-	game._process(3.0)
-	assert_eq(game.progress.battery, 50.0, "The garden itself never drains light")
+	game._process(2.0)
+	assert_lt(game.progress.battery, 50.0, "The unlit garden drains the light")
+	game.progress.repaired = true
+	var before: float = game.progress.battery
+	game._process(2.0)
+	assert_eq(game.progress.battery, before, "Once the lamp is fixed the garden is safe")
+
+
+func test_courtyard_wisp_leaves_when_the_lamp_is_lit() -> void:
+	game.start(false)
+	assert_eq(game.room.wisps().filter(func(w): return w.visible).size(), 1, "A wisp guards the dark path")
+	game.progress.repaired = true
+	await game.transition(&"courtyard", &"from_workshop")
+	assert_eq(game.room.wisps().filter(func(w): return w.visible).size(), 0)
+	assert_eq(game.room.lamps().size(), 2, "The garden lamp lights up")
 
 
 func _wisp_room() -> ShadowWisp:
@@ -439,23 +533,26 @@ func _land_on(stone: MusicStone) -> void:
 	await wait_physics_frames(40)
 
 
-func test_music_stones_wake_a_star_after_the_song() -> void:
-	game.start(false)
+func test_music_stones_wake_a_star_in_lens_order() -> void:
+	game.start_level(1)
 	game.progress.pip_joined = true
 	game.progress.bridge = true
-	game.progress.tuned = true
 	await game.transition(&"pond", Vector2(1000, 650))
 	for wisp in game.room.wisps():
 		wisp.visible = false
+	game.lens_on = true
+	game._update_stars()
 	var stones := {}
 	for stone in game.room.music_stones():
 		stones[stone.note] = stone
+		assert_gt(stone.hint, 0, "The lens numbers the stones")
 	var star: LanternStar = game.room.find_child("StonesStar", true, false)
-	await _land_on(stones[2])
-	assert_true(game.stone_notes.is_empty(), "A wrong first note resets")
-	for note in game.progress.MELODY:
+	var wrong: int = (game.progress.STONE_ORDER[0] + 1) % 3
+	await _land_on(stones[wrong])
+	assert_true(game.stone_notes.is_empty(), "A wrong first stone resets")
+	for note in game.progress.STONE_ORDER:
 		await _land_on(stones[note])
-	assert_true(star.revealed, "Hopping Nia's melody wakes the star")
+	assert_true(star.revealed, "Hopping the stones in order wakes the star")
 
 
 func test_pip_boost_reaches_the_high_star() -> void:

@@ -15,9 +15,9 @@ func build() -> void:
 	var found: int = game.progress.echoes.size()
 	var summary := "Garden restored   •   %d of 3 echoes   •   %d of %d lantern stars" % [found, game.progress.stars.size(), game.progress.STAR_IDS.size()]
 	if found < 3:
-		summary += "\nMissing echoes glow when the right tool is on."
+		summary += "\nReplay any level to find what you missed. Echoes glow when the right tool is on."
 	UI.wrapped(summary, Rect2(38, 500, 842, 64), root, "MutedLabel", 19).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var again := UI.button("Explore the garden again", Rect2(38, 580, 530, 56), root, func(): game.resume(), "AccentButton")
+	var again := UI.button("Choose a level", Rect2(38, 580, 530, 56), root, func(): game.show_levels(), "AccentButton")
 	UI.button("Home", Rect2(592, 580, 290, 56), root, func(): game.show_title())
 	Juice.pop_in(root)
 	focus_later(again)

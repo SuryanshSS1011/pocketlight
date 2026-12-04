@@ -1,7 +1,7 @@
 class_name Game
 extends Node2D
-## Runs Pocketlight: loads room scenes, routes interactions, owns saving and settings,
-## and opens UI screens. Story state lives in Progress (scripts/progress.gd); dialogue
+## Runs Pocketlight: starts levels (scripts/levels.gd), loads room scenes, routes
+## interactions, owns saving and settings, and opens UI screens. Story state lives in Progress (scripts/progress.gd); dialogue
 ## text lives in dialogue/garden.dialogue; room layouts live in scenes/rooms/.
 
 signal room_changed(id: StringName)
@@ -25,11 +25,18 @@ const ECHOES := {
 	"pond_echo": ["A promise at Moonpond", "speaker", "Pip: ‘If you miss next summer, I’ll keep the letter. There’s always a summer after that.’"],
 	"archive_echo": ["The blank page", "both", "Milo: ‘I left a page for the next trip. I think I was afraid there wouldn’t be one.’"],
 }
+const ECHO_ROOMS := {"garden_echo": "courtyard", "pond_echo": "pond", "archive_echo": "archive"}
 const INTERACT_RANGE := 88.0
 const TOUCH_CENTER := Vector2(115, 685)
 const SONG: AudioStream = preload("res://assets/memory-song.wav")
 
 var progress = Progress.new()
+## Unlocked levels, best stars and times (saved separately from the level in progress).
+var campaign := Levels.new()
+## Seconds spent in the current level (paused in menus).
+var level_time := 0.0
+## Set when the level's goal is met; the win card opens as soon as the dialogue closes.
+var level_won := false
 var mode := "title"
 var room_id: StringName = &"courtyard"
 var room: Room
@@ -98,6 +105,7 @@ func _ready() -> void:
 	gloom_overlay.game = self
 	add_child(gloom_overlay)
 	load_settings()
+	load_campaign()
 	load_room(&"courtyard", &"default")
 	show_title()
 
@@ -179,8 +187,11 @@ func _refresh_entities() -> void:
 		var show := true
 		if item.kind == "echo":
 			show = echo_visible(id)
-		elif id in ["postcard", "photograph"]:
+		elif id == "postcard":
 			show = id not in progress.memories
+		elif id == "photograph":
+			# Hidden under the dust until the new lens picks it out.
+			show = id not in progress.memories and lens_on
 		elif id == "battery":
 			var battery_id := "garden" if room_id == &"courtyard" else String(room_id)
 			show = battery_id not in progress.batteries and (room_id != &"courtyard" or (progress.lens and lens_on))
@@ -195,6 +206,7 @@ func _process(delta: float) -> void:
 	time += delta
 	if mode != "play":
 		return
+	level_time += delta
 	if progress.drain(delta, lens_on, speaker_on) or _update_light(delta):
 		_battery_ran_out()
 		return
@@ -255,9 +267,9 @@ func _update_light(delta: float) -> bool:
 		light_state = "lamp"
 		var lamp: LampLight = room.lamps().filter(func(l): return l.covers(player.position))[0]
 		progress.battery = minf(100.0, progress.battery + lamp.recharge * delta)
-	elif room.darkness > 0.0:
+	elif room.darkness_for(progress) > 0.0:
 		light_state = "dark"
-		progress.battery = maxf(0.0, progress.battery - room.darkness * soft * delta)
+		progress.battery = maxf(0.0, progress.battery - room.darkness_for(progress) * soft * delta)
 	else:
 		light_state = "safe"
 	for wisp in room.wisps():
@@ -308,6 +320,11 @@ func retry_from_checkpoint() -> void:
 	play_music()
 	save_game()
 	toast("Fresh batteries. Back to where the light was.")
+
+
+## Start the current level again from its beginning.
+func restart_level() -> void:
+	start_level(progress.level)
 
 
 func _draw() -> void:
@@ -449,7 +466,9 @@ func interact() -> void:
 			say(id)
 		return
 	if item.kind == "door":
-		if id == "pond" and room_id == &"courtyard" and not progress.repaired:
+		if String(item.target_room) not in Levels.info(progress.level).rooms:
+			toast(_door_closed_text(item.target_room))
+		elif id == "pond" and room_id == &"courtyard" and not progress.repaired:
 			toast("The crossing is dark. Nia can repair your handheld first.")
 		elif id == "archive" and not progress.bridge:
 			toast("The archive is across the water. Find a way over the pond.")
@@ -479,9 +498,10 @@ func interact() -> void:
 			toast("Fresh batteries. Charge is now %d%%." % ceili(progress.battery))
 			save_game()
 		"photograph":
-			if progress.collect("photograph"):
+			if lens_on and progress.collect("photograph"):
 				_discovery(item)
 				save_game()
+				_check_level_won()
 				say("photograph")
 		"pip":
 			talk_pip()
@@ -526,6 +546,7 @@ func talk_pip() -> void:
 	if "postcard" in progress.memories and not progress.delivered:
 		progress.delivered = true
 		save_game()
+		_check_level_won()
 		say("pip_delivered")
 	elif not progress.pip_joined:
 		progress.pip_joined = true
@@ -565,7 +586,7 @@ func _update_stars() -> void:
 	if not is_instance_valid(room) or not is_instance_valid(player):
 		return
 	for stone in room.music_stones():
-		stone.hint = (Progress.MELODY.find(stone.note) + 1) if progress.gentle and progress.tuned and "pond_stones" not in progress.stars else 0
+		stone.hint = (Progress.STONE_ORDER.find(stone.note) + 1) if lens_on and "pond_stones" not in progress.stars else 0
 	for star in room.stars():
 		star.lens_on = lens_on
 		star.collected = String(star.id) in progress.stars
@@ -582,15 +603,17 @@ func collect_star(star: LanternStar) -> void:
 	if not progress.record_star(String(star.id)):
 		return
 	star.collected = true
-	var found: int = progress.stars.size()
-	var total: int = Progress.STAR_IDS.size()
+	var counts: Array[int] = hud.level_stars()
+	var found: int = counts[0]
+	var total: int = counts[1]
 	Sfx.play(&"star", 1.0 + found * 0.04)
 	hud.burst(star.position - Vector2(0, star.current_height()))
+	hud.star_caught()
 	if camera_rig:
 		camera_rig.shake(3.0)
-	toast("Lantern star %d of %d" % [found, total])
+	toast("Lantern star %d of %d in this level" % [found, total] if found < total else "Every lantern star in this level!")
 	save_game()
-	if found == total:
+	if progress.stars.size() == Progress.STAR_IDS.size():
 		say("stars_all")
 
 
@@ -613,23 +636,25 @@ func player_landed(at: Vector2) -> void:
 
 
 var stone_notes: Array[int] = []
+var _stone_hint_shown := false
 
 
 func _play_stone(stone: MusicStone) -> void:
 	stone.ring()
 	Sfx.play([&"note_low", &"note_middle", &"note_high"][stone.note])
-	if not progress.tuned or "pond_stones" in progress.stars:
-		if not progress.tuned:
-			toast("The stone hums a note, as if it’s waiting for a song.")
+	if "pond_stones" in progress.stars:
 		return
+	if not lens_on and stone_notes.is_empty() and not _stone_hint_shown:
+		_stone_hint_shown = true
+		toast("The stone hums. Your lens might show which one comes first.")
 	stone_notes.append(stone.note)
-	var expected: int = Progress.MELODY[stone_notes.size() - 1]
+	var expected: int = Progress.STONE_ORDER[stone_notes.size() - 1]
 	if stone.note != expected:
 		stone_notes.clear()
 		Sfx.play(&"back", 0.8)
 		toast("The tune slips away. Start again from the first note.")
 		return
-	if stone_notes.size() == Progress.MELODY.size():
+	if stone_notes.size() == Progress.STONE_ORDER.size():
 		stone_notes.clear()
 		for star in room.stars():
 			if star.id == &"pond_stones":
@@ -637,7 +662,7 @@ func _play_stone(stone: MusicStone) -> void:
 		for s in room.music_stones():
 			s.ring()
 		Sfx.play(&"puzzle_solved")
-		toast("Nia’s melody rings across the water, and a star rises from the stones!")
+		toast("The stones sing together, and a star rises from the water!")
 
 
 ## Called by Milo when he comes down in water or on top of a low obstacle.
@@ -671,6 +696,8 @@ func finish_circuit() -> void:
 	progress.speaker = true
 	progress.battery = 100
 	Sfx.play(&"puzzle_solved")
+	if camera_rig:
+		camera_rig.shake(5.0)
 	save_game()
 	say("nia_repaired")
 
@@ -681,6 +708,19 @@ func finish_melody() -> void:
 	Sfx.play(&"puzzle_solved")
 	save_game()
 	say("melody_solved")
+
+
+## Called by MelodyPuzzle on a wrong note: the archive's dark drinks a little light.
+## Returns true if that emptied the battery (the puzzle closes and the level is lost).
+func melody_miss() -> bool:
+	progress.battery = maxf(0.0, progress.battery - MELODY_MISS_COST * (0.5 if progress.gentle else 1.0))
+	if progress.battery <= 0.0:
+		_battery_ran_out()
+		return true
+	return false
+
+
+const MELODY_MISS_COST := 4.0
 
 
 func toggle_lens() -> void:
@@ -706,15 +746,35 @@ func toggle_speaker() -> void:
 
 
 func current_objective() -> String:
-	if progress.finished: return "Explore the garden and find any echoes you missed."
-	if not progress.repaired: return "Repair the lantern circuit." if room_id == &"workshop" else "Find Nia beside the workshop door."
-	if not progress.pip_joined: return "Find Pip beside the broken Moonpond crossing."
-	if not progress.bridge: return "Use the lens. Let Pip hold the crossing plate."
-	if "postcard" not in progress.memories: return "Explore the far shore for Pip’s postcard."
-	if not progress.delivered: return "Return the postcard to Pip."
-	if not progress.tuned: return "Listen to the archive’s forgotten melody."
-	if "photograph" not in progress.memories: return "The workshop holds one more memory."
-	return "Bring every memory to the archive’s save beacon."
+	match progress.level:
+		0:
+			if not progress.repaired:
+				return "Rewire the circuit on Nia’s workbench." if room_id == &"workshop" else "Reach Nia’s workshop. Jump over the shadow wisp!"
+			if "photograph" not in progress.memories:
+				return "Switch on the lens (L) and search the workshop." if room_id == &"workshop" else "Something of yours is waiting in the workshop."
+			return "Level complete!"
+		1:
+			if not progress.pip_joined: return "Find Pip beside the broken crossing."
+			if not progress.bridge: return "Lens on, then pull the lever while Pip holds the plate."
+			if "postcard" not in progress.memories: return "Cross over and find Pip’s invitation."
+			if not progress.delivered: return "Bring the invitation back to Pip."
+			return "Level complete!"
+	if progress.finished: return "The garden is lit. Find anything you missed."
+	if not progress.tuned: return "Speaker on (M), then echo the song at the pedestal."
+	return "Carry every memory to the beacon."
+
+
+func _door_closed_text(target: StringName) -> String:
+	var index := Levels.index_of_room(String(target))
+	if index > progress.level:
+		return "That path opens in Level %d. Finish this level first." % (index + 1)
+	return "No need to go back. Everything for this level is right here."
+
+
+func _check_level_won() -> void:
+	match progress.level:
+		0: level_won = progress.repaired and "photograph" in progress.memories
+		1: level_won = progress.delivered
 
 
 func toast(text: String) -> void:
@@ -747,6 +807,9 @@ func close_screen() -> void:
 
 
 func resume() -> void:
+	if level_won and mode in ["dialogue", "circuit", "melody"]:
+		complete_level()
+		return
 	close_screen()
 	if camera_rig:
 		camera_rig.release()
@@ -826,13 +889,16 @@ func show_device(page := "tools") -> void:
 
 func show_ending() -> void:
 	progress.finished = true
+	campaign.finish(progress.level, progress.stars, progress.echoes, level_time)
+	save_campaign()
 	lens_on = false
 	speaker_on = false
 	song_player.stop()
 	Sfx.play(&"puzzle_solved")
 	if not test_mode and sound_enabled:
 		Music.play(&"ending", 2.0)
-	save_game()
+	# The story is done: Continue should offer the level list, not this finished run.
+	clear_save()
 	open_screen(FinaleScreen.new(), "ending")
 
 
@@ -841,40 +907,110 @@ func show_ending_card() -> void:
 	open_screen(EndingScreen.new(), "ending")
 
 
+## Continue: resume the level in progress if there is one, else start the next level
+## that hasn't been finished.
 func start(continue_save: bool) -> void:
+	if continue_save and _resume_saved_level():
+		return
+	if continue_save and campaign.completed.size() == Levels.count():
+		show_levels()
+		return
+	start_level(campaign.next_unfinished() if continue_save else 0)
+
+
+## Begin a level from its fixed starting state.
+func start_level(index: int) -> void:
+	index = clampi(index, 0, Levels.count() - 1)
+	var info := Levels.info(index)
 	var gentle: bool = progress.gentle
 	progress = Progress.new()
 	progress.gentle = gentle
+	progress.level = index
+	for flag in info.flags:
+		progress.set(flag, true)
+	for id in info.memories:
+		progress.collect(id)
+	progress.battery = info.battery
+	# Stars and echoes found in other levels stay found; this level's are up for grabs.
+	for id in campaign.stars:
+		if id not in info.stars:
+			progress.record_star(id)
+	for id in campaign.echoes:
+		if String(ECHO_ROOMS.get(id, "")) not in info.rooms:
+			progress.record_echo(id)
 	low_power_warned = false
 	pip_arriving = false
+	level_won = false
+	level_time = 0.0
+	stone_notes.clear()
 	room_visited.clear()
-	var target_room: StringName = &"courtyard"
-	var spawn: Variant = &"default"
-	if continue_save:
-		var data := read_save()
-		if not data.is_empty():
-			progress.restore(data.get("progress", {}))
-			progress.gentle = gentle
-			# Never continue straight into another blackout.
-			progress.battery = maxf(progress.battery, 40.0)
-			var saved_room := StringName(str(data.get("room", "courtyard")))
-			if ROOMS.has(saved_room):
-				target_room = saved_room
-			var point = data.get("position", [])
-			if point is Array and point.size() == 2 and typeof(point[0]) in [TYPE_INT, TYPE_FLOAT] and typeof(point[1]) in [TYPE_INT, TYPE_FLOAT]:
-				spawn = Vector2(float(point[0]), float(point[1]))
-			var visited = data.get("visited", [])
-			if visited is Array:
-				for id in visited:
-					if str(id) in ROOM_NAMES and str(id) not in room_visited:
-						room_visited.append(str(id))
+	lens_on = false
+	speaker_on = false
+	load_room(StringName(info.room), StringName(info.spawn))
+	resume()
+	play_music()
+	save_game()
+	hud.show_level_card(index)
+	toast(info.goal + ".")
+	if index == 0 and not campaign.has_progress() and not test_mode:
+		show_guide()
+
+
+func _resume_saved_level() -> bool:
+	var data := read_save()
+	if data.is_empty():
+		return false
+	var gentle: bool = progress.gentle
+	progress = Progress.new()
+	progress.restore(data.get("progress", {}))
+	progress.gentle = gentle
+	if not campaign.is_unlocked(progress.level):
+		return false
+	# Never continue straight into another blackout.
+	progress.battery = maxf(progress.battery, 40.0)
+	var info := Levels.info(progress.level)
+	var target_room := StringName(str(data.get("room", info.room)))
+	var spawn: Variant = StringName(info.spawn)
+	if String(target_room) not in info.rooms:
+		target_room = StringName(info.room)
+	else:
+		var point = data.get("position", [])
+		if point is Array and point.size() == 2 and typeof(point[0]) in [TYPE_INT, TYPE_FLOAT] and typeof(point[1]) in [TYPE_INT, TYPE_FLOAT]:
+			spawn = Vector2(float(point[0]), float(point[1]))
+	level_time = float(data.get("time", 0.0))
+	low_power_warned = false
+	pip_arriving = false
+	stone_notes.clear()
+	level_won = false
+	room_visited.clear()
+	var visited = data.get("visited", [])
+	if visited is Array:
+		for id in visited:
+			if str(id) in ROOM_NAMES and str(id) not in room_visited:
+				room_visited.append(str(id))
 	load_room(target_room, spawn)
 	resume()
 	play_music()
-	toast("Welcome back. Your discoveries are safe in the handheld." if continue_save else "Find Nia by the workshop. She knows what this garden has forgotten.")
-	hud.show_room_card(ROOM_NAMES[String(target_room)])
-	if not continue_save and not test_mode:
-		show_guide()
+	hud.show_level_card(progress.level)
+	toast("Welcome back. " + current_objective())
+	return true
+
+
+## The level's goal is met: record it and show the win card.
+func complete_level() -> void:
+	level_won = false
+	lens_on = false
+	speaker_on = false
+	song_player.stop()
+	campaign.finish(progress.level, progress.stars, progress.echoes, level_time)
+	save_campaign()
+	clear_save()
+	Sfx.play(&"puzzle_solved")
+	open_screen(LevelCompleteScreen.new(), "level_complete")
+
+
+func show_levels() -> void:
+	open_screen(LevelSelectScreen.new(), "levels")
 
 
 func show_guide() -> void:
@@ -883,7 +1019,9 @@ func show_guide() -> void:
 
 func new_game() -> void:
 	clear_save()
-	start(false)
+	campaign = Levels.new()
+	save_campaign()
+	start_level(0)
 
 
 func play_music() -> void:
@@ -928,12 +1066,46 @@ func save_game() -> void:
 	var file := FileAccess.open(SAVE_PENDING, FileAccess.WRITE)
 	if file == null:
 		return
-	file.store_string(JSON.stringify({"progress": progress.serialize(), "room": String(room_id), "position": [player.position.x, player.position.y], "visited": room_visited}))
+	file.store_string(JSON.stringify({"progress": progress.serialize(), "room": String(room_id), "position": [player.position.x, player.position.y], "visited": room_visited, "time": level_time}))
 	file.flush()
 	var result := file.get_error()
 	file.close()
 	if result == OK:
 		DirAccess.rename_absolute(SAVE_PENDING, SAVE)
+
+
+func load_campaign() -> void:
+	campaign = Levels.new()
+	if test_mode:
+		return
+	var file := FileAccess.open(Levels.CAMPAIGN, FileAccess.READ)
+	if file == null:
+		# Saves from before levels: a finished story or later rooms unlock those levels.
+		var old := read_save()
+		if not old.is_empty():
+			var p: Dictionary = old.get("progress", {})
+			if bool(p.get("delivered", false)): campaign.finish(1, p.get("stars", []), p.get("echoes", []), 0.0)
+			if bool(p.get("repaired", false)): campaign.finish(0, p.get("stars", []), p.get("echoes", []), 0.0)
+			if bool(p.get("finished", false)): campaign.finish(2, p.get("stars", []), p.get("echoes", []), 0.0)
+			if not old.get("progress", {}).has("level"):
+				clear_save()
+			save_campaign()
+		return
+	var data = JSON.parse_string(file.get_as_text())
+	if data is Dictionary:
+		campaign.restore(data)
+
+
+func save_campaign() -> void:
+	if test_mode:
+		return
+	var file := FileAccess.open(Levels.CAMPAIGN, FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify(campaign.serialize()))
+
+
+func has_progress() -> bool:
+	return has_save() or campaign.has_progress()
 
 
 func apply_audio() -> void:

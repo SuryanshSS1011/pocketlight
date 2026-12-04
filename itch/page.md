@@ -56,10 +56,10 @@ Now the lamps are dark, the old crossing has fallen in, and the garden has start
 ### What you'll do
 
 - **Talk with old friends.** Nia the tinkerer and Pip the courier fox each have something to say about the summer Milo left.
-- **Repair the garden.** Fix Nia's circuit, open the Moonpond crossing with Pip and restore the archive's lost song.
+- **Three short levels.** Rewire Nia's circuit and find a lost photograph, open the Moonpond crossing with Pip, then echo the archive's lost song. Pick any unlocked level from the menu.
 - **Look closer.** Switch on the lens and the speaker to find hidden echoes of conversations the garden still remembers.
 - **Keep the light alive.** Darkness and shadow wisps drain your handheld. Rest in lamplight, jump over wisps, and don't let the lantern go out.
-- **Look up and jump.** Nine Lantern Stars float around the garden. Leap for them, thump the ground to shake hidden ones loose, hop Nia's melody on the musical stones, and get a boost from Pip.
+- **Look up and jump.** Nine Lantern Stars float around the garden. Leap for them, thump the ground to shake hidden ones loose, hop the singing stones in the order your lens reveals, and get a boost from Pip.
 - **Keep what matters.** Collect three memories for the handheld, then watch everything you found fill the night sky.
 
 ### Made for a cosy evening

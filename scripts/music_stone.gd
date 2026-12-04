@@ -2,7 +2,7 @@
 class_name MusicStone
 extends Node2D
 ## A flat singing stone. Landing a jump on it plays its note (0 low, 1 middle, 2 high).
-## Hopping Nia's melody across the stones, once the song is restored, wakes a star.
+## Hopping them in the order the lens reveals wakes a star.
 
 @export_range(0, 2) var note := 0
 
@@ -10,7 +10,7 @@ const LAND_RADIUS := 30.0
 const COLORS := [Color("8fb7ff"), Color("b6f0c8"), Color("ffd27a")]
 
 var glow := 0.0
-## Order number shown in gentle mode as a hint (0 hides it).
+## Order number the lens shows above the stone (0 hides it).
 var hint := 0
 var _time := 0.0
 
@@ -46,4 +46,5 @@ func _draw() -> void:
 		draw_circle(Vector2((i - note / 2.0) * 7.0, -2), 2.2, Color(tint, 0.6 + glow * 0.4))
 	if hint > 0:
 		var font := ThemeDB.fallback_font
-		draw_string(font, Vector2(-5, -18), str(hint), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(tint, 0.9))
+		draw_string_outline(font, Vector2(-7, -20), str(hint), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 5, Color(0.05, 0.04, 0.12, 0.9))
+		draw_string(font, Vector2(-7, -20), str(hint), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, tint)

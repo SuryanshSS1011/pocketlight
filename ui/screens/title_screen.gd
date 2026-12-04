@@ -1,6 +1,6 @@
 class_name TitleScreen
 extends Screen
-## Home screen: continue, new game, settings, cast.
+## Home screen: continue, choose a level, new game, settings, cast.
 
 var confirm: Control
 
@@ -27,22 +27,34 @@ func build() -> void:
 	var title := UI.label("Pocketlight", Rect2(72, 143, 720, 137), self, "DisplayLabel")
 	var subtitle := UI.label("The Lantern Garden", Rect2(79, 271, 610, 59), self, "SubtitleLabel")
 	var tagline := UI.label("Some memories need a little light", Rect2(81, 367, 630, 54), self, "TaglineLabel")
-	var has_save: bool = game.has_save()
+	var has_save: bool = game.has_progress()
 	var start := UI.button("Continue" if has_save else "Play", Rect2(80, 465, 412, 68), self, func(): game.start(has_save), "AccentButton")
 	start.add_theme_font_override("font", get_theme_font("font", "TitleLabel"))
 	start.add_theme_font_size_override("font_size", 28)
-	var row_y := 549
 	if has_save:
-		UI.button("New game", Rect2(80, 549, 412, 52), self, _ask_new_game)
-		row_y = 615
-	UI.button("Settings", Rect2(80, row_y, 200, 56), self, func(): game.show_controls(true))
-	UI.button("Meet the cast", Rect2(292, row_y, 200, 56), self, func(): game.show_cast())
+		start.tooltip_text = _continue_hint()
+	UI.button("Choose level", Rect2(80, 549, 200, 56), self, func(): game.show_levels())
+	if has_save:
+		UI.button("New game", Rect2(292, 549, 200, 56), self, _ask_new_game)
+	else:
+		UI.button("Meet the cast", Rect2(292, 549, 200, 56), self, func(): game.show_cast())
+	UI.button("Settings", Rect2(80, 615, 200, 56), self, func(): game.show_controls(true))
+	if has_save:
+		UI.button("Meet the cast", Rect2(292, 615, 200, 56), self, func(): game.show_cast())
+	var done: int = game.campaign.completed.size()
+	UI.label("%d of %d levels complete" % [done, Levels.count()] if has_save else "%d short levels" % Levels.count(), Rect2(80, 690, 412, 30), self, "MutedLabel", 17)
 	UI.label("v1.0  ·  Made with Godot", Rect2(80, 750, 400, 26), self, "MutedLabel", 14)
 	focus_later(start)
 	var delay := 0.0
 	for node in [title, subtitle, tagline]:
 		Juice.pop_in(node, delay)
 		delay += 0.12
+
+
+func _continue_hint() -> String:
+	var data: Dictionary = game.read_save()
+	var index: int = int(data.get("progress", {}).get("level", game.campaign.next_unfinished())) if not data.is_empty() else game.campaign.next_unfinished()
+	return "Level %d: %s" % [index + 1, Levels.info(index).name]
 
 
 func _ask_new_game() -> void:
@@ -55,7 +67,7 @@ func _ask_new_game() -> void:
 	confirm.add_child(dim)
 	var box := UI.panel(Rect2(380, 260, 520, 260), confirm)
 	UI.label("Start a new game?", Rect2(32, 22, 456, 54), box, "TitleLabel", 34)
-	UI.wrapped("Your current save, memories and echoes will be replaced.", Rect2(32, 84, 456, 60), box, "BodyLabel", 20)
+	UI.wrapped("Unlocked levels, stars and best times will be reset.", Rect2(32, 84, 456, 60), box, "BodyLabel", 20)
 	var keep := UI.button("Keep my save", Rect2(32, 172, 220, 56), box, _close_confirm, "AccentButton")
 	UI.button("Start over", Rect2(268, 172, 220, 56), box, func(): game.new_game())
 	Juice.pop_in(box)
