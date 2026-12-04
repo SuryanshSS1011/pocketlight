@@ -176,3 +176,17 @@ func test_every_dialogue_cue_exists() -> void:
 		assert_true(cues.contains("~ " + match.get_string(1)), "Cue %s is written" % match.get_string(1))
 	for echo in Game.ECHOES:
 		assert_true(cues.contains("~ " + echo), "Echo cue %s is written" % echo)
+
+
+func test_milo_stands_beside_characters() -> void:
+	game.start(false)
+	var nia: Interactable = game.entities.nia
+	var left := nia.approach_point(nia.position - Vector2(300, 0))
+	var right := nia.approach_point(nia.position + Vector2(300, 0))
+	assert_lt(left.x, nia.position.x - 60.0, "Approaching from the left stops on the left")
+	assert_gt(right.x, nia.position.x + 60.0, "Approaching from the right stops on the right")
+	game.player.position = left
+	game.nearest = &"nia"
+	game.interact()
+	assert_eq(game.player.direction, 1, "Milo turns to face Nia")
+	assert_false(game.screen.at_top, "The box stays at the bottom when nobody is behind it")

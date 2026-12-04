@@ -107,3 +107,14 @@ func _physics_process(delta: float) -> void:
 		sprite.frame = 0
 	var base_scale := 145.0/sprite.sprite_frames.get_frame_texture("0",0).get_height()
 	sprite.scale.y = base_scale*(1+sin(phase*2)*0.006) if actual.length() <= 13 and not game.reduced_motion else base_scale
+
+
+## Turn to look at a point (used when Milo starts a conversation or uses something).
+func face(point: Vector2) -> void:
+	var to := point - position
+	if to.length() < 4:
+		return
+	direction = (1 if to.x > 0 else 3) if absf(to.x) > absf(to.y) else (0 if to.y > 0 else 2)
+	sprite.play(str(direction))
+	sprite.stop()
+	sprite.frame = 0

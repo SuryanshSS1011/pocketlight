@@ -7,10 +7,19 @@ var from_home := false
 
 func build() -> void:
 	shade(0.8 if from_home else 0.66)
-	var root := UI.panel(Rect2(190, 50, 900, 700), self)
+	var root := UI.panel(Rect2(190, 28, 900, 744), self)
 	UI.label("Settings", Rect2(32, 18, 600, 60), root, "TitleLabel")
 	UI.label("Controls", Rect2(32, 88, 400, 30), root, "GoldLabel")
-	UI.wrapped("Move: WASD, arrows, left stick or click a path\nRun: hold Shift or RB  ·  Interact: E, A or click\nHandheld: H or Y  ·  Lens: L or X  ·  Speaker: M or LB\nPause: Esc or Start  ·  Back: Esc or B\nTouch: drag the left pad, or tap paths and objects.", Rect2(32, 120, 836, 150), root, "BodyLabel", 19)
+	var bindings := [
+		["Move", "WASD, arrows, left stick, or click"], ["Handheld", "H  ·  Y"],
+		["Run", "Hold Shift  ·  RB"], ["Lens", "L  ·  X"],
+		["Interact", "E  ·  A  ·  click"], ["Speaker", "M  ·  LB"],
+		["Touch", "Drag the pad, or tap"], ["Pause", "Esc  ·  Start"],
+	]
+	for i in bindings.size():
+		var at := Vector2(32 + (i % 2) * 470, 122 + (i / 2) * 37)
+		UI.label(bindings[i][0], Rect2(at, Vector2(110, 32)), root, "MutedLabel", 19)
+		UI.label(bindings[i][1], Rect2(at + Vector2(112, 0), Vector2(350, 32)), root, "BodyLabel", 20)
 	UI.label("Sound", Rect2(32, 284, 400, 30), root, "GoldLabel")
 	var first := _toggle(root, Rect2(32, 318, 260, 48), "Sound", func(): return game.sound_enabled, func(v):
 		game.sound_enabled = v
@@ -23,13 +32,13 @@ func build() -> void:
 	for bus in [["Master", "Overall"], ["Music", "Music"], ["SFX", "Effects"], ["UI", "Interface"]]:
 		_slider(root, y, bus[0], bus[1])
 		y += 44
-	UI.label("Comfort", Rect2(32, 562, 400, 30), root, "GoldLabel")
+	UI.label("Comfort and display", Rect2(32, 562, 400, 30), root, "GoldLabel")
 	_toggle(root, Rect2(32, 596, 260, 48), "Gentle battery", func(): return game.progress.gentle, func(v): game.progress.gentle = v)
 	_toggle(root, Rect2(306, 596, 260, 48), "Reduced motion", func(): return game.reduced_motion, func(v): game.reduced_motion = v)
 	if not OS.has_feature("mobile"):
-		_toggle(root, Rect2(580, 318, 288, 48), "Fullscreen", func(): return DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN, func(v):
+		_toggle(root, Rect2(580, 596, 288, 48), "Fullscreen", func(): return DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN, func(v):
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if v else DisplayServer.WINDOW_MODE_WINDOWED))
-	UI.button("Done", Rect2(580, 596, 288, 48), root, on_back, "AccentButton")
+	UI.button("Done", Rect2(580, 668, 288, 52), root, on_back, "AccentButton")
 	Juice.pop_in(root)
 	focus_later(first)
 

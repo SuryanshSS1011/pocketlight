@@ -328,7 +328,7 @@ func click_world(point: Vector2) -> void:
 			player.velocity = Vector2.ZERO
 			interact()
 			return
-		point = entities[pending].approach_point()
+		point = entities[pending].approach_point(player.position)
 	walk_to(point)
 
 
@@ -364,6 +364,7 @@ func interact() -> void:
 		return
 	var id := String(nearest)
 	var item: Interactable = entities[id]
+	player.face(item.position if item.kind == "npc" else item.hit_center())
 	if item.kind == "echo":
 		if echo_visible(id) and progress.record_echo(id):
 			_discovery(item, &"echo_found")
@@ -556,13 +557,30 @@ func resume() -> void:
 
 
 ## Start a dialogue cue from dialogue/garden.dialogue.
+## The dialogue box sits at the bottom unless it would hide someone in the conversation
+## and the top position would not.
+func _dialogue_box_on_top(feet: Array[float]) -> bool:
+	var hidden_low := false
+	var hidden_high := false
+	for y in feet:
+		var screen_feet := camera_rig.settled_screen_point(Vector2(0, y)).y
+		hidden_low = hidden_low or screen_feet > 505.0
+		hidden_high = hidden_high or screen_feet - 150.0 < 300.0
+	return hidden_low and not hidden_high
+
+
 func say(cue: String) -> void:
 	var speaker := cue.get_slice("_", 0)
 	var focus_point := player.position
 	if entities.has(speaker) and entities[speaker].visible:
 		focus_point = (player.position + entities[speaker].position) / 2.0
 	camera_rig.focus(focus_point - Vector2(0, 60))
-	var balloon: DialogueBalloon = open_screen(DialogueBalloon.new(), "dialogue")
+	var feet: Array[float] = [player.position.y]
+	if entities.has(speaker) and entities[speaker].visible:
+		feet.append(entities[speaker].position.y)
+	var balloon := DialogueBalloon.new()
+	balloon.at_top = _dialogue_box_on_top(feet)
+	open_screen(balloon, "dialogue")
 	balloon.start(DIALOGUE, cue, [self, progress])
 
 

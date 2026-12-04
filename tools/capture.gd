@@ -30,6 +30,7 @@ func _run() -> void:
 	game.start(false)
 	await get_tree().create_timer(1.5).timeout
 	await _shot("02_courtyard")
+	game.player.position = game.entities.nia.approach_point(Vector2(400, 300))
 	game.nearest = &"nia"
 	game.interact()
 	await get_tree().create_timer(1.0).timeout
@@ -48,6 +49,10 @@ func _run() -> void:
 	game.interact()
 	await _shot("07_circuit")
 	game.resume()
+	game.say("photograph")
+	await get_tree().create_timer(1.0).timeout
+	await _shot("07b_milo_dialogue")
+	game.end_dialogue()
 	game.progress.repaired = true
 	game.progress.lens = true
 	game.progress.speaker = true
@@ -56,6 +61,12 @@ func _run() -> void:
 	await game.transition(&"pond", &"from_courtyard")
 	game.lens_on = true
 	await _shot("08_pond")
+	game.player.position = game.entities.pip.approach_point(Vector2.ZERO)
+	game.nearest = &"pip"
+	game.interact()
+	await get_tree().create_timer(1.0).timeout
+	await _shot("08b_pip_dialogue")
+	game.end_dialogue()
 	await game.transition(&"archive", &"from_pond")
 	game.speaker_on = true
 	game.nearest = &"melody"
