@@ -291,3 +291,40 @@ func test_stars_save_and_restore() -> void:
 	var restored = Progress.new()
 	restored.restore(state.serialize())
 	assert_eq(restored.stars, ["pond_dock"])
+
+
+func test_flat_battery_is_a_loss_and_retry_restores() -> void:
+	game.start(false)
+	game.progress.collect("photograph")
+	await game.transition(&"workshop", &"from_courtyard")
+	game.progress.battery = 0.5
+	game.progress.repaired = true
+	game.progress.lens = true
+	game.lens_on = true
+	game._process(5.0)
+	assert_eq(game.mode, "game_over", "An empty battery ends the run")
+	assert_true(game.screen is GameOverScreen)
+	game.retry_from_checkpoint()
+	assert_eq(game.mode, "play")
+	assert_eq(game.room_id, &"workshop", "Retry returns to the last room entered")
+	assert_gte(game.progress.battery, 60.0, "Retry starts with a working charge")
+	assert_has(game.progress.memories, "photograph", "Progress from before the checkpoint is kept")
+
+
+func test_splash_costs_battery() -> void:
+	game.start(false)
+	await game.transition(&"pond", Vector2(480, 560))
+	var before: float = game.progress.battery
+	await _hop_toward(Vector2(1, 0), 40)
+	assert_lt(game.progress.battery, before - 10.0, "A dunk drains the handheld")
+
+
+func test_win_state_reached_by_finishing_the_story() -> void:
+	game.start(false)
+	for id in ["postcard", "song", "photograph"]:
+		game.progress.collect(id)
+	game.progress.tuned = true
+	game.progress.delivered = true
+	game.show_ending()
+	assert_eq(game.mode, "ending")
+	assert_true(game.progress.finished)

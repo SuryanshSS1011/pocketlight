@@ -128,6 +128,7 @@ func load_room(id: StringName, spawn: Variant = &"default") -> void:
 		_place_pip_on_plate(not progress.bridge and pip_arriving)
 	_refresh_entities()
 	hud.refresh()
+	_take_checkpoint()
 	room_changed.emit(id)
 	queue_redraw()
 
@@ -226,14 +227,43 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+## Loss state: the battery is flat. Play stops on the game-over screen.
 func _battery_ran_out() -> void:
-	progress.battery = 45
+	progress.battery = 0
 	lens_on = false
 	speaker_on = false
 	song_player.stop()
-	toast("Nia lends you fresh batteries. Your discoveries are safe.")
-	load_room(&"courtyard", Vector2(500, 590))
+	Sfx.play(&"low_battery", 0.7)
+	if not test_mode and sound_enabled:
+		Music.stop(1.5)
+	open_screen(GameOverScreen.new(), "game_over")
+
+
+## Snapshot taken whenever Milo enters a room; "Try again" returns here.
+var checkpoint := {}
+
+
+func _take_checkpoint() -> void:
+	checkpoint = {"progress": progress.serialize().duplicate(true), "room": room_id, "position": player.position, "visited": room_visited.duplicate()}
+
+
+## Restart from the last room entry with at least a working charge, so a loss never loops.
+func retry_from_checkpoint() -> void:
+	if checkpoint.is_empty():
+		new_game()
+		return
+	progress.restore(checkpoint.progress.duplicate(true))
+	progress.battery = maxf(progress.battery, 60.0)
+	room_visited = checkpoint.visited.duplicate()
+	lens_on = false
+	speaker_on = false
+	close_screen()
+	mode = "play"
+	hud.visible = true
+	load_room(checkpoint.room, checkpoint.position)
+	play_music()
 	save_game()
+	toast("Fresh batteries. Back to where the light was.")
 
 
 func _draw() -> void:
@@ -465,6 +495,7 @@ func talk_pip() -> void:
 # --- Jumping: stars, thumps and splashes -----------------------------------------------------
 
 var _star_hint_shown := false
+const SPLASH_COST := 12.0
 var _splash_hint_shown := false
 
 
@@ -517,10 +548,15 @@ func player_landed(at: Vector2) -> void:
 func bad_landing(surface: String, at: Vector2) -> void:
 	if surface == "water":
 		Sfx.play(&"splash")
+		# A dunk soaks the handheld: one of the ways the battery (and the game) can run out.
+		progress.battery = maxf(progress.battery - SPLASH_COST * (0.5 if progress.gentle else 1.0), 0.0)
+		if progress.battery <= 0.0:
+			_battery_ran_out()
+			return
 		hud.burst(at, Color("9fd6e8"))
 		if not _splash_hint_shown:
 			_splash_hint_shown = true
-			toast("Splash! Too far. Milo scrambles back to dry ground.")
+			toast("Splash! The handheld got wet and lost some charge. Milo scrambles back to dry ground.")
 	else:
 		Sfx.play(&"thump", 0.8)
 		toast("No room to land there.")
@@ -718,6 +754,8 @@ func start(continue_save: bool) -> void:
 		if not data.is_empty():
 			progress.restore(data.get("progress", {}))
 			progress.gentle = gentle
+			# Never continue straight into another blackout.
+			progress.battery = maxf(progress.battery, 40.0)
 			var saved_room := StringName(str(data.get("room", "courtyard")))
 			if ROOMS.has(saved_room):
 				target_room = saved_room
