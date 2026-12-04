@@ -8,6 +8,8 @@ var route := PackedVector2Array()
 var touch_axis := Vector2.ZERO
 var phase := 0.0
 var stalled_for := 0.0
+var step_distance := 0.0
+const STEP_LENGTH := 48.0
 const WALK_SPEED := 185.0
 const RUN_SPEED := 265.0
 const ACCELERATION := 1750.0
@@ -87,6 +89,10 @@ func _physics_process(delta: float) -> void:
 	else:
 		stalled_for = 0.0
 	if actual.length() > 13:
+		step_distance += actual.length() * delta
+		if step_distance >= STEP_LENGTH:
+			step_distance = 0.0
+			Sfx.play_variant(game.surface_at(position))
 		if absf(actual.x) > absf(actual.y)*1.2 or (direction in [1,3] and absf(actual.x) >= absf(actual.y)*0.8):
 			direction = 1 if actual.x>0 else 3
 		else:

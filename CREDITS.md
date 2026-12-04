@@ -4,7 +4,7 @@ Game concept and project: Suryansh Sijwali.
 
 Illustrated characters, environments, props, bridge, and handheld: generated with the built-in OpenAI image-generation tool for this project, following the shared LOW BATTERY character references. These are generated production assets, rather than screenshots from other games. Godot uses atlas regions for the character animation and props; the full painted environments have separate collision geometry and interactive layers.
 
-The road-trip cover and early cast reference were created earlier in this project. Ambient sound, melody, and discovery chime were synthesized for the prototype. The display typeface is Fraunces (roman and italic); its SIL Open Font License is included as `assets/FRAUNCES-LICENSE.txt`.
+The road-trip cover and early cast reference were created earlier in this project. Ambient sound, melody, and discovery chime were synthesized for the prototype. The interface, footstep, tool, puzzle and pickup sound effects in `assets/audio/` were synthesized for Pocketlight (generator script kept with the project's audio sources). The display typeface is Fraunces (roman and italic); its SIL Open Font License is included as `assets/FRAUNCES-LICENSE.txt`.
 
 Game engine: Godot 4.7.2, MIT license. The generated web export includes the engine runtime. Hosting page typography uses the locally bundled font and system fonts.
 
