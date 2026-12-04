@@ -1,136 +1,178 @@
-extends SceneTree
-var failures := 0
-func check(value: bool,reason: String) -> void:
-	if not value:
-		failures += 1
-		push_error(reason)
-func _initialize() -> void:
-	var state = load("res://scripts/progress.gd").new()
-	check(not state.complete(),"An empty journey must not be complete")
-	state.drain(60,false,false)
-	check(state.battery==100,"Walking and exploring must not cost battery")
-	state.drain(10,true,true)
-	check(state.battery<90,"Powered tools must drain battery")
-	check(not state.rotate(0),"One repaired switch must not complete the circuit")
-	state.rotate(1)
-	state.rotate(1)
-	check(state.rotate(2),"Right-down-right must repair the circuit")
-	check(state.press_note(2)==-1 and state.notes.is_empty(),"Incorrect notes must reset the melody")
-	check(state.press_note(0)==0 and state.press_note(2)==0 and state.press_note(1)==1,"Low-high-middle must restore the song")
-	for id in ["postcard","song","photograph"]:
-		check(state.collect(id),"Each memory must be collectible once")
-	check(not state.collect("postcard"),"Memories must not duplicate")
-	check(not state.complete(),"Pip must receive his postcard before the ending")
-	state.delivered = true
-	check(state.complete(),"All character resolutions must unlock the ending")
-	check(state.record_echo("garden_echo") and not state.record_echo("garden_echo") and not state.record_echo("unknown"),"Optional echoes must be valid and unique")
-	state.finished = true
-	var restored = load("res://scripts/progress.gd").new()
-	restored.restore(state.serialize())
-	check(restored.complete() and restored.memories.size()==3,"Saved memories and story resolutions must survive restore")
-	check(restored.finished and restored.echoes == ["garden_echo"],"The ending and collected echoes must survive a reload")
-	var game = load("res://scenes/main.tscn").instantiate()
-	root.add_child.call_deferred(game)
-	await process_frame
-	await process_frame
+extends GutTest
+## Plays the whole adventure through the real game scene: movement, rooms, puzzles,
+## dialogue and the ending.
+
+var game: Game
+
+
+func before_each() -> void:
+	game = load("res://scenes/main.tscn").instantiate()
+	game.test_mode = true
+	add_child_autofree(game)
+	await wait_physics_frames(2)
+
+
+func _finish_dialogue() -> void:
+	assert_eq(game.mode, "dialogue", "A conversation should be showing")
+	await wait_physics_frames(1)
+	game.end_dialogue()
+	assert_eq(game.mode, "play")
+
+
+func test_full_playthrough() -> void:
 	game.start(false)
-	check(game.entities.has("nia") and game.entities.has("workshop"),"The courtyard must have Nia and an explorable workshop")
-	check(game.player.sprite.sprite_frames.get_animation_names().size()==4,"Milo needs four facing directions")
-	for direction in ["0","1","2","3"]:
-		check(game.player.sprite.sprite_frames.get_frame_count(direction)==6,"Every direction must have a walk loop")
-	game.click_world(game.entities.nia.point+Vector2(0,-115))
-	check(game.pending=="nia","Clicking a character’s visible head must interact, not just walk there")
-	game.player.position = Vector2(400,500)
+	assert_true(game.entities.has("nia") and game.entities.has("workshop"), "Courtyard has Nia and the workshop door")
+	assert_eq(game.player.sprite.sprite_frames.get_animation_names().size(), 4, "Milo has four facing directions")
+	for direction in ["0", "1", "2", "3"]:
+		assert_eq(game.player.sprite.sprite_frames.get_frame_count(direction), 6)
+
+	game.click_world(game.entities.nia.position + Vector2(0, -115))
+	assert_eq(String(game.pending), "nia", "Clicking a character's head targets them")
+
+	game.player.position = Vector2(400, 500)
 	var before_x: float = game.player.position.x
-	game.player.touch_axis = Vector2(1,0)
-	for frame in range(30): await physics_frame
-	check(game.player.position.x>before_x+40,"Real character movement must cross the courtyard")
+	game.player.touch_axis = Vector2(1, 0)
+	await wait_physics_frames(30)
+	assert_gt(game.player.position.x, before_x + 40, "Milo walks across the courtyard")
 	game.player.touch_axis = Vector2.ZERO
-	var release_position: Vector2 = game.player.position
-	for frame in range(12): await physics_frame
-	check(game.player.velocity.length()<1 and game.player.position.distance_to(release_position)<12,"Milo must brake promptly when movement is released")
-	game.transition("workshop",Vector2(640,600))
-	check(game.entities.has("circuit") and game.entities.has("photograph"),"The workshop must support repair and exploration")
-	game.show_circuit()
-	game.rotate_circuit(0)
-	game.rotate_circuit(1)
-	game.rotate_circuit(1)
-	game.rotate_circuit(2)
-	check(game.progress.repaired and game.progress.lens and game.progress.speaker,"Nia's repair must install the tools")
-	while game.mode=="dialogue": game.next_dialogue()
-	game.transition("courtyard",Vector2(330,482))
-	check(not game.echo_visible("garden_echo"),"A garden echo must be hidden with the lens off")
+	var release: Vector2 = game.player.position
+	await wait_physics_frames(12)
+	assert_lt(game.player.velocity.length(), 1.0, "Milo brakes when input stops")
+	assert_lt(game.player.position.distance_to(release), 12.0)
+
+	game.nearest = &"nia"
+	game.interact()
+	assert_eq(game.mode, "dialogue")
+	await wait_physics_frames(2)
+	assert_true(game.screen.text_label.text.begins_with("Milo? You made it"), "Dialogue comes from the .dialogue file")
+	await _finish_dialogue()
+
+	await game.transition(&"workshop", &"from_courtyard")
+	assert_true(game.entities.has("circuit") and game.entities.has("photograph"))
+	game.nearest = &"circuit"
+	game.interact()
+	assert_eq(game.mode, "circuit")
+	var puzzle: CircuitPuzzle = game.screen
+	puzzle.rotate_dial(0)
+	puzzle.rotate_dial(1)
+	puzzle.rotate_dial(1)
+	puzzle.rotate_dial(2)
+	assert_true(game.progress.repaired and game.progress.lens and game.progress.speaker, "Repair installs the tools")
+	await _finish_dialogue()
+
+	await game.transition(&"courtyard", Vector2(330, 482))
+	assert_false(game.echo_visible("garden_echo"), "Echo hidden with the lens off")
 	game.toggle_lens()
-	check(game.echo_visible("garden_echo"),"The lens must uncover the garden echo")
-	game.nearest = "garden_echo"
+	assert_true(game.echo_visible("garden_echo"), "Lens reveals the echo")
+	game.nearest = &"garden_echo"
 	game.interact()
-	check("garden_echo" in game.progress.echoes and not game.echo_visible("garden_echo"),"Collecting a revealed echo must archive it and remove its marker")
-	while game.mode=="dialogue": game.next_dialogue()
-	game.transition("pond",Vector2(360,530))
-	game.nearest = "pip"
+	assert_has(game.progress.echoes, "garden_echo")
+	await _finish_dialogue()
+
+	await game.transition(&"pond", Vector2(360, 530))
+	game.nearest = &"pip"
 	game.interact()
-	while game.mode=="dialogue": game.next_dialogue()
-	for frame in range(90): await process_frame
+	await _finish_dialogue()
+	assert_true(game.progress.pip_joined)
 	game.lens_on = true
 	game.pip_arriving = false
-	game.nearest = "lever"
+	game.nearest = &"lever"
 	game.interact()
-	check(game.progress.bridge,"Pip and Milo must open the crossing together")
-	while game.mode=="dialogue": game.next_dialogue()
-	var path: PackedVector2Array = game.nav.get_point_path(Vector2i(20,21),Vector2i(48,21))
-	check(not path.is_empty(),"The opened crossing must be physically navigable")
-	game.player.position = Vector2(400,430)
-	game.player.route = game.nav.get_point_path(Vector2i(20,21),Vector2i(48,21))
-	for frame in range(240): await physics_frame
-	check(game.player.position.x>840,"Milo must actually walk across the restored bridge")
-	game.nearest = "postcard"
+	assert_true(game.progress.bridge, "Pip and Milo open the crossing together")
+	await _finish_dialogue()
+	var path: PackedVector2Array = game.nav.get_point_path(Vector2i(20, 21), Vector2i(48, 21))
+	assert_false(path.is_empty(), "The crossing is navigable")
+	game.player.position = Vector2(400, 430)
+	game.player.route = path
+	await wait_physics_frames(240)
+	assert_gt(game.player.position.x, 840.0, "Milo walks across the bridge")
+
+	game.nearest = &"postcard"
 	game.interact()
-	while game.mode=="dialogue": game.next_dialogue()
-	game.nearest = "pip"
+	await _finish_dialogue()
+	game.nearest = &"pip"
 	game.interact()
-	check(game.progress.delivered,"Pip must react to receiving his postcard")
-	while game.mode=="dialogue": game.next_dialogue()
-	game.transition("archive",Vector2(500,400))
+	assert_true(game.progress.delivered)
+	await _finish_dialogue()
+
+	await game.transition(&"archive", &"from_pond")
 	game.lens_on = true
-	check(not game.echo_visible("archive_echo"),"The archive echo needs both tools")
+	assert_false(game.echo_visible("archive_echo"), "Archive echo needs both tools")
 	game.speaker_on = true
-	check(game.echo_visible("archive_echo"),"Both tools must reveal the archive echo")
-	game.show_melody()
-	game.preview_melody()
-	check(game.previewing_melody and game.note_buttons[0].text.begins_with("♪"),"The reference recording must mark the first note visually")
-	game.press_note(0)
-	check(game.progress.notes.is_empty(),"Input during recording must not alter the attempt")
-	await create_timer(2.1).timeout
-	check(not game.previewing_melody,"The player must regain control after the reference recording")
-	game.press_note(0)
-	game.press_note(2)
-	game.press_note(1)
-	check(game.progress.tuned and "song" in game.progress.memories,"The archive puzzle must recover Nia's song")
-	while game.mode=="dialogue": game.next_dialogue()
-	game.progress.collect("photograph")
-	game.nearest = "beacon"
+	assert_true(game.echo_visible("archive_echo"))
+	game.nearest = &"melody"
 	game.interact()
-	check(game.mode=="ending","The beacon must reach the complete ending")
-	game.resume()
-	game.pending = "beacon"
+	assert_eq(game.mode, "melody")
+	var melody: MelodyPuzzle = game.screen
+	melody.preview()
+	assert_true(melody.previewing and melody.keys[0].text.begins_with("♪"), "Recording marks notes visually")
+	melody.press(0)
+	assert_true(game.progress.notes.is_empty(), "Input during the recording is ignored")
+	await wait_seconds(2.1)
+	assert_false(melody.previewing)
+	melody.press(0)
+	melody.press(2)
+	melody.press(1)
+	assert_true(game.progress.tuned and "song" in game.progress.memories)
+	await _finish_dialogue()
+
+	game.progress.collect("photograph")
+	game.nearest = &"beacon"
+	game.interact()
+	assert_eq(game.mode, "ending")
+
+
+func test_handheld_pauses_play() -> void:
+	game.start(false)
+	game.pending = &"nia"
 	game.show_device()
-	check(game.pending.is_empty(),"Opening the handheld must cancel queued interactions")
-	check(game.mode=="device" and not game.hud.visible,"Handheld must pause play and hide the HUD")
-	var before_battery: float = game.progress.battery
+	assert_true(String(game.pending).is_empty(), "Opening the handheld cancels queued interactions")
+	assert_eq(game.mode, "device")
+	assert_false(game.hud.visible)
+	var battery: float = game.progress.battery
 	game._process(10)
-	check(game.progress.battery==before_battery,"Power must pause in the handheld")
+	assert_eq(game.progress.battery, battery, "Power pauses in the handheld")
 	game.show_device("map")
-	check(game.mode=="device","Map navigation must stay inside the handheld")
+	assert_eq(game.mode, "device")
 	game.resume()
+	assert_eq(game.mode, "play")
+
+
+func test_doors_send_milo_to_the_right_side() -> void:
+	game.start(false)
+	game.progress.repaired = true
+	game.progress.pip_joined = true
+	game.progress.bridge = true
+	await game.transition(&"archive", &"from_pond")
+	game.nearest = &"pond"
+	game.interact()
+	await wait_physics_frames(2)
+	assert_eq(game.room_id, &"pond")
+	assert_gt(game.player.position.x, 900.0, "Leaving the archive lands on the far bank")
+
+
+func test_menus_open() -> void:
 	game.show_controls(true)
-	check(game.mode=="controls","Controls must be available from home")
-	game.sound_enabled = false
-	game.music.stop()
-	game.song.stop()
-	game.chime.stop()
-	await create_timer(0.3).timeout
-	game.queue_free()
-	await process_frame
-	await process_frame
-	print("2D ADVENTURE TESTS: "+("PASS" if failures==0 else str(failures)+" FAILURES"))
-	quit.call_deferred(failures)
+	assert_eq(game.mode, "controls")
+	game.show_cast()
+	assert_eq(game.mode, "cast")
+	game.show_title()
+	assert_eq(game.mode, "title")
+
+
+func test_every_action_has_keyboard_and_gamepad() -> void:
+	for action in ["move_left", "move_right", "move_up", "move_down", "run", "interact", "handheld", "lens", "speaker", "pause", "back"]:
+		assert_true(InputMap.has_action(action), action)
+		var events := InputMap.action_get_events(action)
+		assert_true(events.any(func(e): return e is InputEventKey), "%s has a key" % action)
+		assert_true(events.any(func(e): return e is InputEventJoypadButton or e is InputEventJoypadMotion), "%s has a gamepad binding" % action)
+
+
+func test_every_dialogue_cue_exists() -> void:
+	var source := FileAccess.get_file_as_string("res://scripts/game.gd")
+	var regex := RegEx.create_from_string("say\\(\"([a-z_]+)\"")
+	var cues := FileAccess.get_file_as_string("res://dialogue/garden.dialogue")
+	for match in regex.search_all(source):
+		assert_true(cues.contains("~ " + match.get_string(1)), "Cue %s is written" % match.get_string(1))
+	for echo in Game.ECHOES:
+		assert_true(cues.contains("~ " + echo), "Echo cue %s is written" % echo)

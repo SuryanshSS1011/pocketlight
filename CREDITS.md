@@ -4,11 +4,11 @@ Game concept and project: Suryansh Sijwali.
 
 Illustrated characters, environments, props, bridge, and handheld: generated with the built-in OpenAI image-generation tool for this project, following the shared LOW BATTERY character references. These are generated production assets, rather than screenshots from other games. Godot uses atlas regions for the character animation and props; the full painted environments have separate collision geometry and interactive layers.
 
-The road-trip cover and early cast reference were created earlier in this project. Ambient sound, melody, and discovery chime were synthesized for the prototype. The in-game display typeface is Fraunces; its SIL Open Font License is included as `assets/STORYBOOK-LICENSE.txt`. The earlier Cormorant font is also bundled with its license in `assets/FONT-LICENSE.txt`.
+The road-trip cover and early cast reference were created earlier in this project. Ambient sound, melody, and discovery chime were synthesized for the prototype. The display typeface is Fraunces (roman and italic); its SIL Open Font License is included as `assets/FRAUNCES-LICENSE.txt`.
 
 Game engine: Godot 4.7.2, MIT license. The generated web export includes the engine runtime. Hosting page typography uses the locally bundled font and system fonts.
 
-Interface typeface: Nunito, under the SIL Open Font License in `assets/INTERFACE-LICENSE.txt`.
+Interface typeface: Nunito, under the SIL Open Font License in `assets/NUNITO-LICENSE.txt`.
 
 Addons (MIT license, licenses included in each folder under `addons/`):
 - Dialogue Manager 4.2.0 by Nathan Hoad

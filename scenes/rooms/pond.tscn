@@ -1,0 +1,164 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/room.gd" id="1_oqa46"]
+[ext_resource type="Texture2D" path="res://assets/pond.png" id="2_38mws"]
+[ext_resource type="Texture2D" path="res://assets/bridge.png" id="3_sdwbe"]
+[ext_resource type="Script" path="res://scripts/interactable.gd" id="4_qgf2a"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_cs3xw"]
+size = Vector2(1380, 180)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_exqia"]
+size = Vector2(1380, 60)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_b76hs"]
+size = Vector2(140, 800)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_qddtr"]
+size = Vector2(100, 800)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_tcx48"]
+size = Vector2(290, 304)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_akwxo"]
+size = Vector2(290, 362)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_eti0v"]
+size = Vector2(290, 70)
+
+[node name="Pond" type="Node2D" unique_id=924811159]
+script = ExtResource("1_oqa46")
+room_id = &"pond"
+display_name = "Moonpond"
+
+[node name="Background" type="Sprite2D" parent="." unique_id=1836158160]
+z_index = -20
+scale = Vector2(0.8070618, 0.8064516)
+texture = ExtResource("2_38mws")
+centered = false
+
+[node name="Obstacles" type="Node2D" parent="." unique_id=293046502]
+
+[node name="TopEdge" type="StaticBody2D" parent="Obstacles" unique_id=184335793]
+position = Vector2(640, 40)
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/TopEdge" unique_id=1075055148]
+shape = SubResource("RectangleShape2D_cs3xw")
+
+[node name="BottomEdge" type="StaticBody2D" parent="Obstacles" unique_id=2119270894]
+position = Vector2(640, 810)
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/BottomEdge" unique_id=1933092511]
+shape = SubResource("RectangleShape2D_exqia")
+
+[node name="LeftEdge" type="StaticBody2D" parent="Obstacles" unique_id=2066836745]
+position = Vector2(20, 400)
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/LeftEdge" unique_id=631780921]
+shape = SubResource("RectangleShape2D_b76hs")
+
+[node name="RightEdge" type="StaticBody2D" parent="Obstacles" unique_id=605010719]
+position = Vector2(1250, 400)
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/RightEdge" unique_id=398982148]
+shape = SubResource("RectangleShape2D_qddtr")
+
+[node name="PondNorth" type="StaticBody2D" parent="Obstacles" unique_id=291535283]
+position = Vector2(660, 252)
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/PondNorth" unique_id=542009534]
+shape = SubResource("RectangleShape2D_tcx48")
+
+[node name="PondSouth" type="StaticBody2D" parent="Obstacles" unique_id=2117105103]
+position = Vector2(660, 655)
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/PondSouth" unique_id=1344151911]
+shape = SubResource("RectangleShape2D_akwxo")
+
+[node name="BrokenCrossing" type="StaticBody2D" parent="Obstacles" unique_id=1921687477]
+position = Vector2(660, 439)
+metadata/open_when_flag = "bridge"
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/BrokenCrossing" unique_id=703490647]
+shape = SubResource("RectangleShape2D_eti0v")
+
+[node name="Actors" type="Node2D" parent="." unique_id=1440603640]
+y_sort_enabled = true
+
+[node name="Bridge" type="Sprite2D" parent="Actors" unique_id=1631113663]
+z_index = -5
+position = Vector2(660, 435)
+scale = Vector2(0.16804788, 0.17265193)
+texture = ExtResource("3_sdwbe")
+metadata/requires_flag = "bridge"
+
+[node name="Pip" type="Node2D" parent="Actors" unique_id=1955698641]
+position = Vector2(385, 505)
+script = ExtResource("4_qgf2a")
+id = &"pip"
+prompt = "Talk to Pip"
+kind = "npc"
+character = "pip"
+
+[node name="Lever" type="Node2D" parent="Actors" unique_id=1977812094]
+position = Vector2(454, 454)
+script = ExtResource("4_qgf2a")
+id = &"lever"
+prompt = "Inspect the crossing lever"
+kind = "puzzle"
+prop_index = 2
+
+[node name="Postcard" type="Node2D" parent="Actors" unique_id=581689191]
+position = Vector2(965, 622)
+script = ExtResource("4_qgf2a")
+id = &"postcard"
+prompt = "Recover Pip’s postcard"
+kind = "memory"
+prop_index = 4
+
+[node name="PondEcho" type="Node2D" parent="Actors" unique_id=119595500]
+position = Vector2(900, 540)
+script = ExtResource("4_qgf2a")
+id = &"pond_echo"
+prompt = "Listen to the old recording"
+kind = "echo"
+
+[node name="Archive" type="Node2D" parent="Actors" unique_id=105562896]
+position = Vector2(1115, 315)
+script = ExtResource("4_qgf2a")
+id = &"archive"
+prompt = "Enter the old archive"
+kind = "door"
+target_room = &"archive"
+target_spawn = &"from_pond"
+
+[node name="Courtyard" type="Node2D" parent="Actors" unique_id=2041819438]
+position = Vector2(147, 545)
+script = ExtResource("4_qgf2a")
+id = &"courtyard"
+prompt = "Return to Nia’s garden"
+kind = "door"
+target_room = &"courtyard"
+target_spawn = &"from_pond"
+
+[node name="Battery" type="Node2D" parent="Actors" unique_id=1893123414]
+position = Vector2(1030, 435)
+script = ExtResource("4_qgf2a")
+id = &"battery"
+prompt = "Take spare batteries"
+kind = "battery"
+prop_index = 5
+
+[node name="Spawns" type="Node2D" parent="." unique_id=1735962970]
+
+[node name="default" type="Marker2D" parent="Spawns" unique_id=520572014]
+position = Vector2(255, 570)
+
+[node name="from_courtyard" type="Marker2D" parent="Spawns" unique_id=1011936889]
+position = Vector2(255, 570)
+
+[node name="from_archive" type="Marker2D" parent="Spawns" unique_id=588334482]
+position = Vector2(1060, 390)
+
+[node name="pip_plate" type="Marker2D" parent="Spawns" unique_id=1070404032]
+position = Vector2(442, 516)

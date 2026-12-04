@@ -1,0 +1,114 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/room.gd" id="1_gwquw"]
+[ext_resource type="Texture2D" path="res://assets/archive.png" id="2_o5hcj"]
+[ext_resource type="Script" path="res://scripts/interactable.gd" id="3_ibmvs"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_vbk5k"]
+size = Vector2(1380, 180)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_nnb4t"]
+size = Vector2(1380, 60)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_egfhp"]
+size = Vector2(140, 800)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_leuja"]
+size = Vector2(100, 800)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_xjy46"]
+size = Vector2(945, 127)
+
+[node name="Archive" type="Node2D" unique_id=1628877352]
+script = ExtResource("1_gwquw")
+room_id = &"archive"
+display_name = "The Old Archive"
+
+[node name="Background" type="Sprite2D" parent="." unique_id=278668341]
+z_index = -20
+scale = Vector2(0.8070618, 0.8064516)
+texture = ExtResource("2_o5hcj")
+centered = false
+
+[node name="Obstacles" type="Node2D" parent="." unique_id=647877323]
+
+[node name="TopEdge" type="StaticBody2D" parent="Obstacles" unique_id=1175292678]
+position = Vector2(640, 40)
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/TopEdge" unique_id=1044550313]
+shape = SubResource("RectangleShape2D_vbk5k")
+
+[node name="BottomEdge" type="StaticBody2D" parent="Obstacles" unique_id=704313291]
+position = Vector2(640, 810)
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/BottomEdge" unique_id=1383922355]
+shape = SubResource("RectangleShape2D_nnb4t")
+
+[node name="LeftEdge" type="StaticBody2D" parent="Obstacles" unique_id=1324982833]
+position = Vector2(20, 400)
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/LeftEdge" unique_id=1029134359]
+shape = SubResource("RectangleShape2D_egfhp")
+
+[node name="RightEdge" type="StaticBody2D" parent="Obstacles" unique_id=1853043764]
+position = Vector2(1250, 400)
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/RightEdge" unique_id=1887352436]
+shape = SubResource("RectangleShape2D_leuja")
+
+[node name="Shelves" type="StaticBody2D" parent="Obstacles" unique_id=1941767929]
+position = Vector2(632.5, 183.5)
+
+[node name="Shape" type="CollisionShape2D" parent="Obstacles/Shelves" unique_id=652438243]
+shape = SubResource("RectangleShape2D_xjy46")
+
+[node name="Actors" type="Node2D" parent="." unique_id=1803580457]
+y_sort_enabled = true
+
+[node name="Melody" type="Node2D" parent="Actors" unique_id=1787164905]
+position = Vector2(650, 350)
+script = ExtResource("3_ibmvs")
+id = &"melody"
+prompt = "Inspect the music pedestal"
+kind = "puzzle"
+prop_index = 2
+
+[node name="Beacon" type="Node2D" parent="Actors" unique_id=1617749859]
+position = Vector2(985, 305)
+script = ExtResource("3_ibmvs")
+id = &"beacon"
+prompt = "Restore the save beacon"
+kind = "puzzle"
+prop_index = 1
+
+[node name="ArchiveEcho" type="Node2D" parent="Actors" unique_id=1076955775]
+position = Vector2(810, 520)
+script = ExtResource("3_ibmvs")
+id = &"archive_echo"
+prompt = "Recover the blank page"
+kind = "echo"
+
+[node name="Pond" type="Node2D" parent="Actors" unique_id=368242354]
+position = Vector2(200, 696)
+script = ExtResource("3_ibmvs")
+id = &"pond"
+prompt = "Return to Moonpond"
+kind = "door"
+target_room = &"pond"
+target_spawn = &"from_archive"
+
+[node name="Pip" type="Node2D" parent="Actors" unique_id=312356756]
+position = Vector2(395, 599)
+script = ExtResource("3_ibmvs")
+id = &"pip"
+prompt = "Talk to Pip"
+kind = "npc"
+character = "pip"
+
+[node name="Spawns" type="Node2D" parent="." unique_id=256565356]
+
+[node name="default" type="Marker2D" parent="Spawns" unique_id=1674996003]
+position = Vector2(600, 610)
+
+[node name="from_pond" type="Marker2D" parent="Spawns" unique_id=874354113]
+position = Vector2(275, 640)
