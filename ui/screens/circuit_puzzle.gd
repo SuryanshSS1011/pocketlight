@@ -4,6 +4,7 @@ extends Screen
 
 const TARGETS := [1, 2, 1]
 var faces: Array[Control] = []
+var socket_labels: Array[Label] = []
 var status: Label
 
 
@@ -20,8 +21,9 @@ func build() -> void:
 		if i == 0:
 			first = cell
 		faces.append(UIArt.dial(cell, Vector2(92, 62), func(): return game.progress.circuit[index], TARGETS[i], func(): return game.progress.circuit[index] == TARGETS[index]))
-		var socket := UI.label(["Right socket", "Lower socket", "Right socket"][i], Rect2(12, 113, 160, 34), cell, "GoldLabel", 21)
+		var socket := UI.label("", Rect2(12, 113, 160, 34), cell, "GoldLabel", 21)
 		socket.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		socket_labels.append(socket)
 	status = UI.label("", Rect2(32, 333, 736, 43), root, "MutedLabel", 21)
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_update_status()
@@ -52,3 +54,7 @@ func rotate_dial(index: int) -> void:
 
 func _update_status() -> void:
 	status.text = "%d of 3 dials aligned." % aligned()
+	for i in socket_labels.size():
+		var done: bool = game.progress.circuit[i] == TARGETS[i]
+		socket_labels[i].text = "Aligned" if done else ["Aim right", "Aim down", "Aim right"][i]
+		socket_labels[i].theme_type_variation = &"BodyLabel" if done else &"GoldLabel"

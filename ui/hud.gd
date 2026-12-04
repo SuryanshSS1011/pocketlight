@@ -35,7 +35,7 @@ func _ready() -> void:
 	tool_status = UI.label("", Rect2(15, 55, 215, 24), status, "MutedLabel", 15)
 	var handheld := UI.button("Handheld", Rect2(1107, 28, 134, 55), root, func(): game.show_device())
 	handheld.tooltip_text = "Open the handheld (H / Y)"
-	var pause := UI.button("Pause", Rect2(1134, 119, 122, 54) if UI.compact else Rect2(1166, 119, 90, 42), root, func(): game.show_pause())
+	var pause := UI.button("Pause", Rect2(1134, 119, 122, 54) if UI.compact else Rect2(1151, 112, 105, 48), root, func(): game.show_pause())
 	pause.tooltip_text = "Pause (Esc / Start)"
 	prompt = UI.button("", Rect2(380, 690, 520, 90) if UI.compact else Rect2(430, 704, 420, 55), root, func(): game.interact(), "AccentButton")
 	prompt_icon = ControllerIconTexture.new()

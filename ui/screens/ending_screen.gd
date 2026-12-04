@@ -15,8 +15,8 @@ func build() -> void:
 	var found: int = game.progress.echoes.size()
 	var summary := "Garden restored   •   %d of 3 echoes found" % found
 	if found < 3:
-		summary += "   •   Missing echoes glow when the right tool is on"
-	UI.wrapped(summary, Rect2(38, 506, 842, 50), root, "GoldLabel", 17).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		summary += "\nMissing echoes glow when the right tool is on."
+	UI.wrapped(summary, Rect2(38, 500, 842, 64), root, "MutedLabel", 19).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var again := UI.button("Explore the garden again", Rect2(38, 580, 530, 56), root, func(): game.resume(), "AccentButton")
 	UI.button("Home", Rect2(592, 580, 290, 56), root, func(): game.show_title())
 	Juice.pop_in(root)

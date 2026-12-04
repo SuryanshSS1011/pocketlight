@@ -14,7 +14,7 @@ func build() -> void:
 		Juice.pop_in(face, 0.08 * i)
 		UI.label(names[i], Rect2(35 + i * 355, 420, 320, 35), root, "GoldLabel", 23)
 		UI.wrapped(lines[i], Rect2(35 + i * 355, 464, 300, 76), root, "BodyLabel", 18)
-	var back := UI.button("Back home", Rect2(380, 572, 340, 52), root, on_back, "AccentButton")
+	var back := UI.button("Home", Rect2(380, 572, 340, 52), root, on_back, "AccentButton")
 	Juice.pop_in(root)
 	focus_later(back)
 

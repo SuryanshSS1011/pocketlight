@@ -101,7 +101,7 @@ func _tool_row(parent: Control, y: int, title: String, state: String, callback: 
 
 func _map() -> void:
 	var root := UI.panel(Rect2(70, 46, 1140, 708), self, "MapPanel")
-	UI.label("Lantern Garden", Rect2(50, 21, 680, 63), root, "TitleLabel", 46)
+	UI.label("Garden map", Rect2(50, 21, 680, 63), root, "TitleLabel", 46)
 	UI.label("A field guide to the garden paths", Rect2(52, 84, 670, 28), root, "GoldLabel", 20)
 	var location := UI.label(game.ROOM_NAMES[String(game.room_id)], Rect2(700, 44, 390, 43), root, "HeadingLabel", 26)
 	location.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
