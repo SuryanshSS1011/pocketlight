@@ -17,7 +17,6 @@ var toast_tween: Tween
 var card: Control
 var card_label: Label
 var touch_knob: Panel
-var shake_amount := 0.0
 var shown_battery := 100.0
 
 
@@ -73,13 +72,6 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if shake_amount > 0.01:
-		root.position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake_amount
-		game.position = root.position
-		shake_amount = move_toward(shake_amount, 0.0, delta * 24.0)
-	elif root.position != Vector2.ZERO:
-		root.position = Vector2.ZERO
-		game.position = Vector2.ZERO
 	if game and game.progress:
 		shown_battery = move_toward(shown_battery, game.progress.battery, delta * 60.0)
 		var low: bool = game.progress.battery <= 25
@@ -130,8 +122,7 @@ func show_room_card(title: String) -> void:
 
 
 func shake(amount: float) -> void:
-	if not game.reduced_motion:
-		shake_amount = amount
+	game.camera_rig.shake(amount)
 
 
 ## Sparkle burst at a world position (pickups, discoveries).

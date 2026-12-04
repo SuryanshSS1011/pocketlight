@@ -56,6 +56,17 @@ func _rebuild() -> void:
 	add_child(sprite, false, Node.INTERNAL_MODE_FRONT)
 
 
+func _process(_delta: float) -> void:
+	if Engine.is_editor_hint() or not is_instance_valid(sprite) or Juice.reduced_motion:
+		return
+	var t := Time.get_ticks_msec() / 1000.0 + position.x * 0.01
+	if kind in ["memory", "battery"]:
+		sprite.position.y = sin(t * 2.4) * 3.0 - 2.0
+	elif kind == "npc":
+		var base := 150.0 / sprite.texture.get_height()
+		sprite.scale = Vector2(base * (1.0 - sin(t * 2.0) * 0.006), base * (1.0 + sin(t * 2.0) * 0.012))
+
+
 func set_expression(expression: int) -> void:
 	if kind == "npc" and is_instance_valid(sprite):
 		sprite.texture = Art.cast_frame(character, expression)

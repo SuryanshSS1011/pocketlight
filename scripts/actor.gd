@@ -93,6 +93,8 @@ func _physics_process(delta: float) -> void:
 		if step_distance >= STEP_LENGTH:
 			step_distance = 0.0
 			Sfx.play_variant(game.surface_at(position))
+			if actual.length() > WALK_SPEED + 20:
+				Juice.dust(get_parent(), position + Vector2(0, -2))
 		if absf(actual.x) > absf(actual.y)*1.2 or (direction in [1,3] and absf(actual.x) >= absf(actual.y)*0.8):
 			direction = 1 if actual.x>0 else 3
 		else:

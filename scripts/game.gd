@@ -53,11 +53,15 @@ var reduced_motion := false:
 	set(value):
 		reduced_motion = value
 		Juice.reduced_motion = value
+		if camera_rig:
+			camera_rig.reduced_motion = value
 
 var hud: Hud
 var screen: Screen
 var screen_layer: CanvasLayer
 var fader: Fader
+var camera_rig: CameraRig
+var lens_overlay: LensOverlay
 var song_player: AudioStreamPlayer
 var touch_index := -1
 var test_mode := false
@@ -81,6 +85,12 @@ func _ready() -> void:
 	add_child(screen_layer)
 	fader = Fader.new()
 	add_child(fader)
+	camera_rig = CameraRig.new()
+	add_child(camera_rig)
+	camera_rig.reduced_motion = reduced_motion
+	lens_overlay = LensOverlay.new()
+	lens_overlay.game = self
+	add_child(lens_overlay)
 	load_settings()
 	load_room(&"courtyard", &"default")
 	show_title()
@@ -99,6 +109,8 @@ func load_room(id: StringName, spawn: Variant = &"default") -> void:
 	add_child(room)
 	move_child(room, 0)
 	room.apply_flags(progress)
+	if camera_rig:
+		camera_rig.reset()
 	entities.clear()
 	for item in room.actors.get_children():
 		if item is Interactable:
@@ -209,9 +221,6 @@ func _process(delta: float) -> void:
 		pip.position = pip.position.move_toward(target, 95 * delta)
 		if pip.position.distance_to(target) < 3:
 			pip_arriving = false
-	for id in ["nia", "pip"]:
-		if entities.has(id) and is_instance_valid(entities[id].sprite):
-			entities[id].sprite.rotation = 0.0 if reduced_motion else sin(time * 2.1 + id.length()) * 0.012
 	hud.refresh()
 	queue_redraw()
 
@@ -282,7 +291,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"pause"):
 		show_pause()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		click_world(event.position)
+		click_world(to_world(event.position))
 	elif event is InputEventScreenTouch:
 		if event.pressed and touch_index == -1 and event.position.distance_to(TOUCH_CENTER) < 84:
 			touch_index = event.index
@@ -291,9 +300,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			player.touch_axis = Vector2.ZERO
 			touch_index = -1
 		elif event.pressed:
-			click_world(event.position)
+			click_world(to_world(event.position))
 	elif event is InputEventScreenDrag and event.index == touch_index:
 		player.touch_axis = ((event.position - TOUCH_CENTER) / 52).limit_length()
+
+
+## Screen position to room position (accounts for camera zoom and shake).
+func to_world(screen_point: Vector2) -> Vector2:
+	return get_canvas_transform().affine_inverse() * screen_point
 
 
 func click_world(point: Vector2) -> void:
@@ -406,7 +420,7 @@ func interact() -> void:
 				progress.bridge = true
 				load_room(&"pond", player.position)
 				_place_pip_on_plate(false)
-				hud.shake(6.0)
+				camera_rig.shake(7.0)
 				Sfx.play(&"puzzle_solved", 0.9)
 				save_game()
 				say("pip_bridge")
@@ -446,6 +460,7 @@ func talk_pip() -> void:
 
 func _discovery(item: Node2D, sound: StringName = &"pickup") -> void:
 	Sfx.play(sound)
+	Juice.collect(item)
 	hud.burst(item.position - Vector2(0, 30))
 
 
@@ -533,6 +548,8 @@ func close_screen() -> void:
 
 func resume() -> void:
 	close_screen()
+	if camera_rig:
+		camera_rig.release()
 	hud.visible = true
 	mode = "play"
 	hud.refresh()
@@ -540,6 +557,11 @@ func resume() -> void:
 
 ## Start a dialogue cue from dialogue/garden.dialogue.
 func say(cue: String) -> void:
+	var speaker := cue.get_slice("_", 0)
+	var focus_point := player.position
+	if entities.has(speaker) and entities[speaker].visible:
+		focus_point = (player.position + entities[speaker].position) / 2.0
+	camera_rig.focus(focus_point - Vector2(0, 60))
 	var balloon: DialogueBalloon = open_screen(DialogueBalloon.new(), "dialogue")
 	balloon.start(DIALOGUE, cue, [self, progress])
 
