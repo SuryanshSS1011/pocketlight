@@ -23,6 +23,8 @@ const GRID := Vector2i(64, 40)
 @export var display_name := ""
 ## Battery percent lost per second outside lamplight. 0 for safe rooms.
 @export var darkness := 0.0
+## Story flag that lights the room for good (no more darkness drain), e.g. "repaired".
+@export var lit_by_flag := ""
 
 @onready var actors: Node2D = $Actors
 @onready var spawns: Node2D = $Spawns
@@ -54,7 +56,7 @@ func _ready() -> void:
 func lamps() -> Array[LampLight]:
 	var found: Array[LampLight] = []
 	for child in actors.get_children():
-		if child is LampLight:
+		if child is LampLight and child.visible:
 			found.append(child)
 	return found
 
@@ -65,6 +67,13 @@ func wisps() -> Array[ShadowWisp]:
 		if child is ShadowWisp:
 			found.append(child)
 	return found
+
+
+## Darkness drain right now, given story progress.
+func darkness_for(state: Object) -> float:
+	if lit_by_flag != "" and state != null and bool(state.get(lit_by_flag)):
+		return 0.0
+	return darkness
 
 
 func in_lamplight(point: Vector2) -> bool:

@@ -6,8 +6,8 @@ extends Screen
 const TIPS := [
 	["Light is life", "Darkness and shadow wisps drain the handheld. Stand in lamplight to recharge. If the light runs out, the garden goes dark."],
 	["Jump", "Hop over wisps and low walls, thump the ground to shake hidden stars loose, and leap for Lantern Stars."],
-	["Lens and speaker", "Fix Nia’s circuit to unlock them. The lens reveals hidden things, the speaker hears forgotten sounds. Both use power."],
-	["Bring the light home", "Find three memories and bring them to the archive’s beacon. Echoes and stars are optional, but they fill the final sky."],
+	["Lens and speaker", "Rewire Nia’s circuit to unlock them. The lens (L) reveals hidden things, the speaker (M) hears forgotten sounds. Both use power."],
+	["Three short levels", "Each level has one goal at the top of the screen. Reach it to unlock the next. Stars and echoes are optional, but they fill the final sky."],
 ]
 
 

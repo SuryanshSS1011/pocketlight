@@ -1,6 +1,6 @@
 # LOW BATTERY — The Lantern Garden
 
-An illustrated Godot adventure by Suryansh Sijwali. Milo explores a forgotten garden with a handheld whose lens and speaker use battery power. Nia helps repair the handheld; Pip helps restore the crossing. Three recovered memories resolve the story at the archive beacon.
+An illustrated Godot adventure by Suryansh Sijwali. Milo explores a forgotten garden with a handheld whose lens and speaker use battery power. Nia helps repair the handheld; Pip helps restore the crossing. Three recovered memories resolve the story at the archive beacon. The story is played as three short levels.
 
 ## Play
 
@@ -34,6 +34,7 @@ godot --headless --path . --export-release Web              # web build → buil
 | `scenes/main.tscn`, `scripts/game.gd` | The game root: rooms, interactions, saving, settings |
 | `scenes/rooms/*.tscn` | One scene per room. Obstacles, interactables (`scripts/interactable.gd`) and spawn markers are edited visually |
 | `scripts/progress.gd` | Story state, puzzles and save data |
+| `scripts/levels.gd` | Level list (rooms, starting state, stars) and the campaign save |
 | `scripts/actor.gd` | Milo's movement and animation |
 | `dialogue/garden.dialogue` | Every conversation, edited with the Dialogue Manager panel |
 | `ui/theme.tres` | Shared theme: fonts, colours, buttons, panels |
@@ -46,8 +47,16 @@ Addons: Dialogue Manager, Sound Manager, Controller Icons, Phantom Camera and GU
 
 ## This release
 
-Four connected rooms: courtyard, workshop, Moonpond, and archive. Nia's circuit puzzle installs the lens and speaker. Pip holds the crossing plate, then receives his lost invitation. The archive's visible musical clue restores Nia's first song. Milo's photograph completes the memory collection. The handheld includes tools, a room map, and a memory list.
+The adventure is split into three short levels, each with its own goal, its own lantern stars, and a battery that can run out:
 
-This is a small complete adventure slice. The cast animation and puzzle difficulty can be improved through player feedback. Desktop browser rendering and adventure progression have been checked; physical Android and iOS testing remains outstanding.
+1. **Light the Lamp** (courtyard + workshop). The garden is dark and a shadow wisp guards the path. Rewire Nia's circuit (a 4x3 grid of copper tiles that must carry power from the battery to the lamp), then use the new lens to find Milo's photograph.
+2. **Moonpond Crossing** (pond). Pip holds the pressure plate while Milo pulls the lens-revealed lever, then returns Pip's invitation from the far shore. The lens numbers the singing stones for a bonus star.
+3. **The Archive Song** (archive). Echo Nia's song in three growing rounds (3, 4, then 5 notes; wrong notes cost charge), then light the beacon for the finale.
+
+The home screen has Continue (resumes the level in progress, or the next unfinished one), Choose level (any unlocked level, with stars and best time), and New game. Losing offers Try again (last room entry), Restart level, or the level list. Level unlocks, stars and best times save to `user://pocketlight-levels.json`; the level in progress saves to `user://lantern-garden-2d.json`.
+
+The HUD shows the level and objective, a ten-cell lantern gauge with recharging/draining state, this level's stars and the three memory slots, a mini-map of the garden, and lens/speaker pills.
+
+Desktop browser rendering and progression are checked by the test suite; physical Android and iOS testing remains outstanding.
 
 See `CREDITS.md` and `ART-DIRECTION.md` for asset provenance.

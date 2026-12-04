@@ -4,20 +4,21 @@
 ~ nia_intro
 Nia: Milo? You made it. The last time I saw you, you ran back to the car before Pip could give you his letter.
 Nia: The garden keeps pieces of that summer. The lights went out, and now I can’t find them. Meet me in the workshop.
-Nia: Match the copper switches to their sockets. Once they connect, I can fit a lens and speaker to your handheld.
+Nia: The lantern circuit on my workbench is scrambled. Turn the copper tiles until the power runs from the battery to the lamp, and I can fit a lens and speaker to your handheld.
+Nia: Mind the shadow wisp on the path. Jump over it, and rest by my door lantern if your light runs low.
 => END
 
 ~ nia_hints
-Nia: Your lens can reveal things the garden has forgotten. Try it near the lantern or behind the flowering tree.
+Nia: Your lens can reveal things the garden has forgotten. Try it in the workshop, near the lantern, or behind the flowering tree.
 Nia: I left a recording at the archive’s music pedestal. Your speaker can play it back. Watch the note lights if you can’t hear it.
 Nia: Bring the memories to the save beacon. I will keep fresh batteries here if you need them.
-Nia: And look up! Seven lantern stars drifted loose when the lights went out. Jump for them, and if one’s hiding, land a good thump nearby to shake it free.
+Nia: And look up! Lantern stars drifted loose when the lights went out. Jump for them, and if one’s hiding, land a good thump nearby to shake it free.
 => END
 
 ~ nia_repaired
 Nia: There it is. You fixed the circuit, Milo. The courtyard lamp has its light back.
 Nia: I have fitted your handheld with a lantern lens and a speaker. Open it to see your tools and map.
-Nia: Pip is waiting beside Moonpond. You can also find old echoes around the garden. Try the lens near the lantern, and listen for a recording by the pond.
+Nia: Switch the lens on. I swear I saw something of yours on the shelves, under all that dust.
 => END
 
 ~ nia_circuit_done
@@ -39,7 +40,8 @@ Milo: I thought I had forgotten this place. Maybe I only needed someone to help 
 
 ~ pip_meet
 Pip: I deliver letters. I do not usually deliver myself into a pond.
-Pip: This bridge needs two of us. I will stand on the pressure plate; you look for the lever’s hidden connection with your lens.
+Pip: This bridge needs two of us. I will stand on the pressure plate; you switch on your lens and find the lever’s hidden connection.
+Pip: Those singing stones by the far bank like to be hopped in a certain order. Your lens shows the numbers.
 => END
 
 ~ pip_bridge
@@ -59,7 +61,7 @@ Milo: Pip has been carrying an invitation all this time. I should bring it back 
 ~ pip_delivered
 Pip: My invitation! I was afraid the garden had swallowed it.
 Pip: That summer was not special because of the stars. It was special because you both came.
-Pip: Nia’s music is still waiting in the archive. I will meet you there when you are ready.
+Pip: Nia’s music is still waiting in the archive. I will meet you there in the next chapter.
 => END
 
 ~ pip_together

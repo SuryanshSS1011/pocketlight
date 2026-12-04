@@ -138,9 +138,13 @@ func _run() -> void:
 	var game: Game = load("res://scenes/main.tscn").instantiate()
 	game.test_mode = true
 	add_child(game)
+	game.campaign.finish(0, ["courtyard_bench", "courtyard_high", "workshop_rafter"], ["garden_echo"], 154.0)
+	game.show_title()
 	await _shot("01_title")
-	game.start(false)
-	await get_tree().create_timer(1.5).timeout
+	game.show_levels()
+	await _shot("01b_levels")
+	game.start_level(0)
+	await get_tree().create_timer(2.6).timeout
 	await _shot("02_courtyard")
 	game.player.position = game.entities.nia.approach_point(Vector2(400, 300))
 	game.nearest = &"nia"
@@ -148,60 +152,55 @@ func _run() -> void:
 	await get_tree().create_timer(1.0).timeout
 	await _shot("03_dialogue")
 	game.end_dialogue()
+	await game.transition(&"workshop", &"from_courtyard")
+	game.nearest = &"circuit"
+	game.interact()
+	for index in [0, 1, 5]:
+		game.screen.rotate_tile(index)
+	await _shot("07_circuit")
+	game.resume()
+	game.progress.repaired = true
+	game.progress.lens = true
+	game.progress.speaker = true
+	game.lens_on = true
+	game.progress.battery = 22
+	await get_tree().create_timer(2.6).timeout
+	await _shot("07c_workshop_lens")
 	game.show_device()
 	await _shot("04_handheld")
 	game.show_device("map")
 	await _shot("05_map")
 	game.resume()
-	game.show_controls(false)
-	await _shot("06_settings")
-	game.resume()
-	await game.transition(&"workshop", &"from_courtyard")
-	game.nearest = &"circuit"
-	game.interact()
-	await _shot("07_circuit")
-	game.resume()
-	game.say("photograph")
-	await get_tree().create_timer(1.0).timeout
-	await _shot("07b_milo_dialogue")
-	game.end_dialogue()
-	game.progress.repaired = true
-	game.progress.lens = true
-	game.progress.speaker = true
+	game.progress.collect("photograph")
+	game.progress.record_star("courtyard_bench")
+	game.level_time = 131
+	game.complete_level()
+	await _shot("06_level_complete")
+	game.start_level(1)
 	game.progress.pip_joined = true
 	game.progress.bridge = true
-	await game.transition(&"pond", &"from_courtyard")
+	await game.transition(&"pond", Vector2(1000, 640))
 	game.lens_on = true
+	game.speaker_on = true
+	await get_tree().create_timer(2.6).timeout
 	await _shot("08_pond")
-	game.player.position = game.entities.pip.approach_point(Vector2.ZERO)
-	game.nearest = &"pip"
-	game.interact()
-	await get_tree().create_timer(1.0).timeout
-	await _shot("08b_pip_dialogue")
-	game.end_dialogue()
-	await game.transition(&"archive", &"from_pond")
+	game.start_level(2)
 	game.speaker_on = true
 	game.nearest = &"melody"
 	game.interact()
+	game.progress.melody_round = 1
+	game.screen._update_round()
+	game.screen.press(game.progress.SONG[0])
+	game.screen.press(game.progress.SONG[1])
 	await _shot("09_melody")
-	for id in ["postcard", "song", "photograph"]:
-		game.progress.collect(id)
-	for id in ["garden_echo", "pond_echo"]:
-		game.progress.echoes.append(id)
-	for id in game.progress.STAR_IDS.slice(0, 6):
-		game.progress.record_star(id)
-	game.show_ending()
-	await get_tree().create_timer(2.0).timeout
-	await _shot("10a_finale_meteors")
-	await get_tree().create_timer(9.0).timeout
-	await _shot("10b_finale_note")
-	game.show_ending_card()
-	await _shot("10_ending")
-	game.show_guide()
-	await _shot("12_guide")
+	game.resume()
 	game._battery_ran_out()
 	await _shot("13_game_over")
-	game.show_title()
-	game.show_cast()
-	await _shot("11_cast")
+	game.show_pause()
+	game.resume()
+	game.show_pause()
+	await _shot("14_pause")
+	game.resume()
+	game.show_guide()
+	await _shot("12_guide")
 	get_tree().quit()

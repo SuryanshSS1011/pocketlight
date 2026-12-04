@@ -4,6 +4,8 @@
 [ext_resource type="Texture2D" path="res://assets/courtyard.png" id="2_8rm27"]
 [ext_resource type="Script" path="res://scripts/interactable.gd" id="3_wlyj1"]
 [ext_resource type="Script" path="res://scripts/lantern_star.gd" id="9_star"]
+[ext_resource type="Script" path="res://scripts/lamp_light.gd" id="10_lamp"]
+[ext_resource type="Script" path="res://scripts/shadow_wisp.gd" id="11_wisp"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_8ksiu"]
 size = Vector2(1380, 180)
@@ -30,6 +32,8 @@ size = Vector2(205, 46)
 script = ExtResource("1_wjtmr")
 room_id = &"courtyard"
 display_name = "The Lantern Garden"
+darkness = 0.5
+lit_by_flag = "repaired"
 
 [node name="Background" type="Sprite2D" parent="." unique_id=195618619]
 z_index = -20
@@ -161,6 +165,28 @@ position = Vector2(430, 566)
 script = ExtResource("9_star")
 id = &"courtyard_high"
 float_height = 62.0
+
+[node name="DoorLantern" type="Node2D" parent="Actors"]
+z_index = -5
+position = Vector2(560, 300)
+script = ExtResource("10_lamp")
+radius = 85.0
+recharge = 5.0
+
+[node name="GardenLamp" type="Node2D" parent="Actors"]
+z_index = -5
+position = Vector2(810, 470)
+script = ExtResource("10_lamp")
+radius = 140.0
+recharge = 8.0
+metadata/requires_flag = "repaired"
+
+[node name="WispPath" type="Node2D" parent="Actors"]
+position = Vector2(600, 450)
+script = ExtResource("11_wisp")
+patrol = PackedVector2Array(-150, 0, 150, 0)
+speed = 50.0
+gone_when_flag = "repaired"
 
 [node name="Spawns" type="Node2D" parent="." unique_id=1128416479]
 
