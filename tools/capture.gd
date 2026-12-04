@@ -1,6 +1,8 @@
 extends Node
 ## Dev tool: renders key screens to PNG for visual review.
 ## xvfb-run godot --path . res://tools/capture.tscn -- --out=/tmp/shots
+## Store-page clip: add --write-movie /tmp/clip/f.png --fixed-fps 30 before the scene and
+## pass -- --clip to play a short scripted walk instead.
 
 var out := "user://shots"
 
@@ -10,7 +12,33 @@ func _ready() -> void:
 		if arg.begins_with("--out="):
 			out = arg.substr(6)
 	DirAccess.make_dir_recursive_absolute(out)
-	_run.call_deferred()
+	if "--clip" in OS.get_cmdline_user_args():
+		_clip.call_deferred()
+	else:
+		_run.call_deferred()
+
+
+## Milo crosses the courtyard at dusk, switches on the lens and finds the garden echo.
+func _clip() -> void:
+	var game: Game = load("res://scenes/main.tscn").instantiate()
+	game.test_mode = true
+	add_child(game)
+	game.start(false)
+	game.progress.repaired = true
+	game.progress.lens = true
+	game.progress.speaker = true
+	await game.transition(&"courtyard", Vector2(260, 600))
+	await get_tree().create_timer(0.6).timeout
+	var echo: Interactable = game.entities.garden_echo
+	game.walk_to(echo.approach_point(game.player.position))
+	await get_tree().create_timer(1.4).timeout
+	game.toggle_lens()
+	await get_tree().create_timer(1.8).timeout
+	game.player.route.clear()
+	game.nearest = &"garden_echo"
+	game.interact()
+	await get_tree().create_timer(2.6).timeout
+	get_tree().quit()
 
 
 func _shot(name: String) -> void:
