@@ -73,13 +73,14 @@ Now the lamps are dark, the old crossing has fallen in, and the garden has start
 |---|---|---|
 | Move | WASD / arrows, or click a path | Left stick |
 | Run | Hold Shift | RB |
+| Jump | Space | B |
 | Talk / use | E or click | A |
 | Handheld | H | Y |
 | Lens | L | X |
 | Speaker | M | LB |
 | Pause | Esc | Start |
 
-On a phone or tablet, drag the pad on the left or tap where you want to go.
+On a phone or tablet, drag the pad on the left or tap where you want to go, and tap Jump to hop.
 
 ### Credits
 

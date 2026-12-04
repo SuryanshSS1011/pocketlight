@@ -12,10 +12,29 @@ func _ready() -> void:
 		if arg.begins_with("--out="):
 			out = arg.substr(6)
 	DirAccess.make_dir_recursive_absolute(out)
-	if "--clip" in OS.get_cmdline_user_args():
+	if "--jump" in OS.get_cmdline_user_args():
+		_jump_clip.call_deferred()
+	elif "--clip" in OS.get_cmdline_user_args():
 		_clip.call_deferred()
 	else:
 		_run.call_deferred()
+
+
+## Milo hops along the courtyard path (pass -- --jump).
+func _jump_clip() -> void:
+	var game: Game = load("res://scenes/main.tscn").instantiate()
+	game.test_mode = true
+	add_child(game)
+	game.start(false)
+	game.player.position = Vector2(380, 560)
+	await get_tree().create_timer(0.4).timeout
+	game.player.touch_axis = Vector2(1, 0)
+	for i in 3:
+		game.player.jump()
+		await get_tree().create_timer(0.7).timeout
+	game.player.touch_axis = Vector2.ZERO
+	await get_tree().create_timer(0.5).timeout
+	get_tree().quit()
 
 
 ## Milo crosses the courtyard at dusk, switches on the lens and finds the garden echo.
