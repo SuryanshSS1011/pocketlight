@@ -58,7 +58,9 @@ Now the lamps are dark, the old crossing has fallen in, and the garden has start
 - **Talk with old friends.** Nia the tinkerer and Pip the courier fox each have something to say about the summer Milo left.
 - **Repair the garden.** Fix Nia's circuit, open the Moonpond crossing with Pip and restore the archive's lost song.
 - **Look closer.** Switch on the lens and the speaker to find hidden echoes of conversations the garden still remembers.
-- **Keep what matters.** Collect three memories for the handheld and see how the evening ends.
+- **Keep the light alive.** Darkness and shadow wisps drain your handheld. Rest in lamplight, jump over wisps, and don't let the lantern go out.
+- **Look up and jump.** Nine Lantern Stars float around the garden. Leap for them, thump the ground to shake hidden ones loose, hop Nia's melody on the musical stones, and get a boost from Pip.
+- **Keep what matters.** Collect three memories for the handheld, then watch everything you found fill the night sky.
 
 ### Made for a cosy evening
 
@@ -88,7 +90,7 @@ Made by Suryansh with Godot 4.7. Addons: Dialogue Manager and Sound Manager by N
 
 ## Before publishing
 
-1. Merge PRs 1 to 5, then run the **Web build** workflow (or export locally) and download the zip.
+1. Merge the open PRs, then run the **Web build** workflow (or export locally) and download the zip.
 2. On the itch dashboard, upload the zip, replace the cover and screenshots, paste the description and apply the theme.
 3. Play it once on the itch page in Chrome and Safari, and on a phone, before you save as public.
 4. Optional: set the `BUTLER_API_KEY` secret so future builds can be pushed from the Web build workflow's **publish** option.
