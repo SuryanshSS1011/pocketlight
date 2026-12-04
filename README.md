@@ -17,12 +17,14 @@ Controls, sound volume, and gentle battery mode are available from the home scre
 
 ## Open and build
 
-Import `project.godot` in Godot 4.7.2 (Compatibility renderer) with the matching web export templates.
+Import `project.godot` in Godot 4.7.2 (Compatibility renderer) with the matching web export templates. The web export uses a branded loading page (`web/shell.html`) and ships about 7 MB of game data plus the engine.
+
+GitHub Actions runs the tests on every PR and builds the web version on every push to `main` (download it from the run's artifacts). To publish to itch.io, add a `BUTLER_API_KEY` repository secret and run the **Web build** workflow by hand with *publish* ticked.
 
 ```sh
 godot --headless --import                                   # first run only
 godot --headless --path . -s addons/gut/gut_cmdln.gd        # run the test suite (GUT)
-godot --headless --path . --export-release Web              # web build
+godot --headless --path . --export-release Web              # web build → build/web/
 ```
 
 ### Project layout

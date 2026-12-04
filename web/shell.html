@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<meta name="theme-color" content="#081522">
+		<title>$GODOT_PROJECT_NAME</title>
+		<style>
+html, body, #canvas { margin: 0; padding: 0; border: 0; }
+body {
+	background: #081522;
+	color: #fff0d1;
+	overflow: hidden;
+	touch-action: none;
+	font-family: "Nunito", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+#canvas { display: block; }
+#canvas:focus { outline: none; }
+
+#status {
+	position: absolute; inset: 0;
+	display: flex; flex-direction: column; align-items: center; justify-content: center;
+	gap: 1.4rem;
+	background:
+		radial-gradient(ellipse at 50% 42%, rgba(234, 199, 131, 0.16), transparent 55%),
+		radial-gradient(ellipse at 50% 120%, #162530, #081522 70%);
+	transition: opacity 0.6s ease;
+	visibility: hidden;
+}
+#status.done { opacity: 0; pointer-events: none; }
+
+.lantern {
+	width: 54px; height: 72px; position: relative;
+	filter: drop-shadow(0 0 22px rgba(255, 196, 110, 0.7));
+	animation: sway 3.2s ease-in-out infinite;
+	transform-origin: 50% -16px;
+}
+.lantern::before { /* handle */
+	content: ""; position: absolute; left: 17px; top: -16px; width: 20px; height: 18px;
+	border: 3px solid #b98e64; border-bottom: none; border-radius: 12px 12px 0 0;
+}
+.lantern::after { /* glass */
+	content: ""; position: absolute; inset: 0;
+	border-radius: 14px 14px 18px 18px;
+	background: radial-gradient(circle at 50% 55%, #fff3c4 0, #f7c873 38%, #b46a3c 100%);
+	border: 3px solid #725745;
+	animation: flicker 2.4s infinite;
+}
+@keyframes sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+@keyframes flicker { 0%, 100% { opacity: 1; } 45% { opacity: 0.88; } 55% { opacity: 0.97; } 70% { opacity: 0.9; } }
+
+h1 {
+	margin: 0;
+	font-family: "Fraunces", Georgia, "Times New Roman", serif;
+	font-weight: 700; font-size: clamp(2.4rem, 7vw, 4.6rem); letter-spacing: 0.01em;
+}
+h2 {
+	margin: -1rem 0 0;
+	font-family: "Fraunces", Georgia, serif;
+	font-weight: 600; font-size: clamp(1.1rem, 3vw, 1.6rem); color: #eac783;
+}
+.bar {
+	width: min(420px, 70vw); height: 10px; border-radius: 6px;
+	background: #2a2438; border: 1px solid #8a7e97; overflow: hidden;
+}
+.bar > div {
+	height: 100%; width: 4%; border-radius: 6px;
+	background: linear-gradient(90deg, #d9b26c, #f8da98);
+	box-shadow: 0 0 12px rgba(248, 218, 152, 0.7);
+	transition: width 0.25s ease;
+}
+.bar.indeterminate > div { width: 30%; animation: slide 1.4s ease-in-out infinite; }
+@keyframes slide { 0% { margin-left: -30%; } 100% { margin-left: 100%; } }
+#label { font-size: 0.95rem; color: #bac9c7; min-height: 1.2em; }
+#tip { font-size: 0.9rem; color: #bac9c7; opacity: 0.8; max-width: 80vw; text-align: center; }
+#notice {
+	display: none; max-width: 32rem; margin: 0 2rem; padding: 1rem 1.2rem;
+	background: #342e46; border: 1px solid #8a7e97; border-radius: 12px;
+	line-height: 1.4; text-align: center;
+}
+@media (prefers-reduced-motion: reduce) {
+	.lantern, .lantern::after, .bar.indeterminate > div { animation: none; }
+}
+		</style>
+		$GODOT_HEAD_INCLUDE
+	</head>
+	<body>
+		<canvas id="canvas">Your browser does not support the canvas tag.</canvas>
+		<noscript>Pocketlight needs JavaScript to run.</noscript>
+
+		<div id="status" role="status" aria-live="polite">
+			<div class="lantern" aria-hidden="true"></div>
+			<h1>Pocketlight</h1>
+			<h2>The Lantern Garden</h2>
+			<div class="bar indeterminate" id="bar"><div></div></div>
+			<div id="label">Lighting the lanterns…</div>
+			<div id="tip"></div>
+			<div id="notice"></div>
+		</div>
+
+		<script src="$GODOT_URL"></script>
+		<script>
+const GODOT_CONFIG = $GODOT_CONFIG;
+const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const status = document.getElementById('status');
+	const bar = document.getElementById('bar');
+	const fill = bar.firstElementChild;
+	const label = document.getElementById('label');
+	const notice = document.getElementById('notice');
+	const tips = [
+		'Tip: click a character or object to walk over and use it.',
+		'Tip: the lens and speaker use battery. Switch them off when you are done.',
+		'Tip: hidden echoes glow when the right tool is on.',
+		'Tip: a gamepad works too. Press A to interact and Y for the handheld.',
+		'Tip: settings has separate music, effects and interface volume.',
+	];
+	document.getElementById('tip').textContent = tips[Math.floor(Math.random() * tips.length)];
+	status.style.visibility = 'visible';
+
+	function fail(err) {
+		console.error(err);
+		bar.style.display = 'none';
+		label.style.display = 'none';
+		notice.style.display = 'block';
+		notice.textContent = (err && err.message) ? err.message : String(err || 'Something went wrong while loading.');
+	}
+
+	const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
+	if (missing.length !== 0) {
+		fail('Your browser is missing features Pocketlight needs:\n' + missing.join('\n') + '\nTry a recent Chrome, Firefox, Edge or Safari.');
+		return;
+	}
+
+	engine.startGame({
+		onProgress: function (current, total) {
+			if (current > 0 && total > 0) {
+				bar.classList.remove('indeterminate');
+				const pct = Math.min(100, Math.round((current / total) * 100));
+				fill.style.width = Math.max(4, pct) + '%';
+				label.textContent = 'Lighting the lanterns… ' + pct + '%';
+			}
+		},
+	}).then(() => {
+		label.textContent = 'Ready';
+		status.classList.add('done');
+		setTimeout(() => status.remove(), 700);
+	}, fail);
+}());
+		</script>
+	</body>
+</html>

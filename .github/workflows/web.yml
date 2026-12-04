@@ -1,0 +1,47 @@
+name: Web build
+
+# Builds the web export on every push to main and on demand. Publishing to itch.io only
+# happens when you run this workflow by hand with "publish" ticked and a BUTLER_API_KEY
+# repository secret set (get one at https://itch.io/user/settings/api-keys).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Upload to itch.io (suryanshss1011/pocketlight:html5)"
+        type: boolean
+        default: false
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Godot 4.7.2 and web templates
+        run: |
+          curl -sSL -o godot.zip https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip
+          unzip -q godot.zip && mv Godot_v4.7.2-stable_linux.x86_64 godot && chmod +x godot
+          curl -sSL -o templates.tpz https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates/4.7.2.stable
+          unzip -qjo templates.tpz 'templates/web*' 'templates/version.txt' -d ~/.local/share/godot/export_templates/4.7.2.stable
+          rm templates.tpz
+      - name: Import and export
+        run: |
+          ./godot --headless --import || true
+          mkdir -p build/web
+          ./godot --headless --path . --export-release Web build/web/index.html
+          ls -la build/web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pocketlight-web
+          path: build/web
+      - name: Publish to itch.io
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+        run: |
+          curl -sSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip && chmod +x butler
+          ./butler push build/web suryanshss1011/pocketlight:html5 --userversion "${GITHUB_SHA::7}"
